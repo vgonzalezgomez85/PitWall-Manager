@@ -13,6 +13,14 @@ sección que toque: **Añadido** (nuevo), **Mejorado** (existente a mejor),
 
 ---
 
+## [1.71.0] — 2026-12-06
+
+### Añadido
+- **Nueva fuente de datos: «Arduino (protocolo PC Lap Counter)»**. PitWall lee cualquier aparato que funcione con PC Lap Counter en modo «Arduino»: un Arduino del club, un convertidor USB de sensores o un puente DS sin caja. Se elige en **Ajustes → Fuente de datos → Arduino**, con el puerto COM, la velocidad (9600 por defecto) y el número de carriles (1 a 8).
+- El aparato solo avisa de los pasos por meta, así que **PitWall lleva la carrera**: GO con semáforo de 3 s, pausa, reanudar y STOP desde la pantalla (y desde el teclado de macros), y la manga se cierra justo al acabar el tiempo. Vale para mangas, pole, entrenos y warm-up.
+- Si el aparato tiene **luces o relés**, PitWall le manda el semáforo (las 5 luces una a una y la de GO al verde), la luz de STOP y le abre y corta la corriente de la pista. Si tiene **botones**, sirven para arrancar, pausar, reanudar y parar como los de la pantalla.
+- Si el aparato manda su propio tiempo de vuelta, se usa el suyo; si no, PitWall lo mide al recibir cada paso. Los mensajes del aparato se ven en **Diagnóstico → Tramas** con la etiqueta «Arduino».
+
 ## [1.70.1] — 2026-11-22
 
 ### Corregido

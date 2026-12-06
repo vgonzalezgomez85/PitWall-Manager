@@ -717,7 +717,7 @@ class SerialServiceClass extends EventEmitter {
     // ruta: todos conectan los circuitos de circuits_serial; el type/boxes de
     // cada entrada decide CircuitConnection (una o N cajas), BartConnection o
     // TicTacConnection.
-    if (mode === 'serial' || mode === 'serial_agg' || mode === 'bart' || mode === 'tictac') {
+    if (mode === 'serial' || mode === 'serial_agg' || mode === 'bart' || mode === 'tictac' || mode === 'pclc') {
       const circuitsJson = Settings.get('circuits_serial', '[]');
       let circuits = [];
       try { circuits = JSON.parse(circuitsJson); } catch {}
@@ -766,7 +766,7 @@ class SerialServiceClass extends EventEmitter {
       const type = cfg.type || 'ds300';
       // Callbacks idénticos para cualquier fuente: lo que cambia es de dónde
       // salen los cruces, no cómo se reemiten. Aguas abajo nadie nota la fuente.
-      const source = type === 'bart' ? 'bart' : type === 'tictac' ? 'tictac' : 'ds300';
+      const source = type === 'bart' ? 'bart' : type === 'tictac' ? 'tictac' : type === 'pclc' ? 'pclc' : 'ds300';
       const callbacks = [
         i,
         laneOffset,
@@ -816,6 +816,18 @@ class SerialServiceClass extends EventEmitter {
           else                            await conn.connectUsb();
         } catch (e) {
           console.warn(`[SerialService] TicTac C${i + 1}: ${e.message} — reintentando en segundo plano`);
+        }
+      } else if (type === 'pclc') {
+        // Protocolo Arduino de PC Lap Counter: { type:'pclc', port, baud?, lanes }.
+        // PitWall lleva la carrera (ver PclcConnection). Si el puerto aún no está
+        // (Arduino desenchufado), reintenta solo, como BART y TicTac.
+        const PclcConnection = require('./PclcConnection');
+        lanes = cfg.lanes || 4;
+        conn  = new PclcConnection(...callbacks);
+        try {
+          await conn.connect(cfg.port, cfg.baud || 9600, { lanes });
+        } catch (e) {
+          console.warn(`[SerialService] PCLC C${i + 1}: ${e.message} — reintentando en segundo plano`);
         }
       } else {
         // Circuito DS-300: { port, baud, lanes, dataBits, ... }
@@ -1121,17 +1133,20 @@ class SerialServiceClass extends EventEmitter {
   // Los botones GO/PAUSE/REANUDAR de PitWall solo mandan la orden a la caja (TicTac:
   // C1..C4) y la carrera la mueven sus tramas de evento, como las de un DS. Nada de
   // semáforo ni arranque propios: la caja lleva el semáforo y el relé de la pista.
-  get remoteGo()       { return this.isTicTac; }
+  get remoteGo()       { return this.isTicTac || this.isPclc; }
+  // Arduino con el protocolo de PC Lap Counter: solo manda cruces (y botones). Se
+  // mueve como un TicTac que no contesta: PitWall hace el semáforo y lleva la carrera.
+  get isPclc()         { return this._connections.some(c => c && c.isPclc); }
   // Fuentes con botones GO/PAUSE/STOP en PitWall: BART, simulación y TicTac. En
   // BART y simulación PitWall da el GO (semáforo + arranque de todos los
   // circuitos); con TicTac los botones mandan la orden a la caja (remoteGo). En
   // un DS manda la caja.
-  get softwareGo()     { return this.isBart || this.isSimulating || this.isTicTac; }
+  get softwareGo()     { return this.isBart || this.isSimulating || this.isTicTac || this.isPclc; }
   // Fuentes en las que el temporizador de PitWall cierra la manga justo al agotar el
   // tiempo (el respaldo de 30 s de silencio es para el DS). El TicTac sí avisa del
   // fin, pero su reloj arranca con el mismo verde: cerrar a la hora no espera a
   // su trama y no depende de ella.
-  get endsByTimer()    { return this.isSimulating || this.isTicTac; }
+  get endsByTimer()    { return this.isSimulating || this.isTicTac || this.isPclc; }
   // True si alguna conexión es un agrupador (varias cajas DS en un puerto). En
   // ese caso hay UNA sola señal de GO/fin/pausa para TODOS los circuitos que
   // cubre (como en simulación/BART), así que app.js opera sobre todos a la vez.
@@ -1183,7 +1198,8 @@ class SerialServiceClass extends EventEmitter {
       circuit:         i + 1,
       isBart:          !!c.isBart,
       isTicTac:        !!c.isTicTac,
-      label:           c.isTicTac ? 'TicTac' : c.isBart ? 'BART' : modelInfo(c._model).label,
+      isPclc:          !!c.isPclc,
+      label:           c.isTicTac ? 'TicTac' : c.isPclc ? 'Arduino' : c.isBart ? 'BART' : modelInfo(c._model).label,
       path:            c.path ?? null,
       connected:       simulating ? true : !!c.connected,
       lastHeartbeatTs: c.lastHeartbeatTs ?? null,

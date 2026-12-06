@@ -56,6 +56,23 @@ function decoderFor(key) {
   return decoders.get(key);
 }
 
+// Protocolo Arduino de PC Lap Counter: mensajes de texto «[SF02]». La etiqueta es
+// el propio mensaje; el carril global sale del de la conexión.
+function pclcFrame(bytes, opts = {}) {
+  const txt = Buffer.from(bytes).toString('latin1');
+  const d = require('../lib/pclcProtocol').decodificar(txt.replace(/^\[|\]$/g, ''));
+  const base = { hex: Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join(' '),
+                 len: bytes.length, fields: [], lanes: [], unknown: [], label: txt };
+  if (!d) return { ...base, kind: 'ignored', badge: '·' };
+  if (d.tipo === 'cruce') {
+    const lane = d.lane + (opts.laneOffset || 0);
+    const fields = d.lapTimeMs != null ? [{ k: 'ms', v: String(d.lapTimeMs) }] : [];
+    return { ...base, kind: 'crossing', badge: String(lane), lanes: [lane], fields };
+  }
+  if (d.tipo === 'boton') return { ...base, kind: 'status', badge: '▶', fields: [{ k: 'BT', v: d.nombre }] };
+  return { ...base, kind: 'ignored', badge: '·' };
+}
+
 function flush() {
   timer = null;
   if (!pending.length) return;
@@ -94,6 +111,7 @@ module.exports = {
       const dec = decoderFor(`${source}:${circuit}`);
       decoded = source === 'bart' ? dec.bart(bytes, opts)
               : source === 'tictac' ? dec.tictac(bytes, opts)
+              : source === 'pclc' ? pclcFrame(bytes, opts)
               : dec.ds(bytes, opts);
     } catch (err) {
       decoded = { kind: 'error', badge: '!', label: `Error al decodificar: ${err.message}`,

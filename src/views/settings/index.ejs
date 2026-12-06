@@ -135,6 +135,16 @@ const navItems = [
           <div class="vt-opt__t">TicTac</div>
           <div class="vt-opt__d"><%= t('settings.interface_tictacslot_cuentavueltas') %></div>
         </label>
+
+        <label class="vt-opt <%= cfg.serial_mode === 'pclc' ? 'is-sel' : '' %>" id="optPclc">
+          <input type="radio" name="serial_mode" value="pclc" <%= cfg.serial_mode === 'pclc' ? 'checked' : '' %>>
+          <div class="vt-opt__radio"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></div>
+          <div class="vt-opt__ico">
+            <svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 6V3M12 6V3M16 6V3M8 21v-3M12 21v-3M16 21v-3"/></svg>
+          </div>
+          <div class="vt-opt__t">Arduino</div>
+          <div class="vt-opt__d"><%= t('settings.pclc_opcion') %></div>
+        </label>
       </div>
 
       <!-- ── Simulation ──────────────────────────────────────────────────── -->
@@ -366,6 +376,57 @@ const navItems = [
               value="<%= cfg.tictac_port || '' %>" style="margin-top:7px;font-size:13px">
           </div>
           <input type="hidden" name="tictac_baud" value="<%= cfg.tictac_baud || 57600 %>">
+        </div>
+      </div>
+
+      <!-- ── Arduino (protocolo PC Lap Counter) ───────────────────────────── -->
+      <div id="pclcSettings" style="display:none;margin-top:26px">
+        <div class="vt-sub">
+          <div>
+            <h3><%= t('settings.pclc_titulo') %></h3>
+            <p class="vt-sub__p"><%= t('settings.pclc_explicacion') %></p>
+          </div>
+          <div class="vt-sub__actions">
+            <button type="button" class="vt-btn vt-btn--ghost vt-btn--sm" id="refreshPortsPclc" title="<%= t('settings.buscar_puertos_com') %>">
+              <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v5h-5"/></svg>
+              <%= t('settings.buscar_puertos') %>
+            </button>
+          </div>
+        </div>
+
+        <div class="vt-fields vt-fields--3" style="margin-top:14px">
+          <div class="vt-field circuit-row__field--port">
+            <label><%= t('client.settings.puerto') %></label>
+            <div class="vt-selw">
+              <select class="port-select" name="pclc_port">
+                <option value="">— <%= t('client.settings.seleccionar') %> —</option>
+                <% ports.forEach(p => { %>
+                  <option value="<%= p.path %>" <%= cfg.pclc_port === p.path ? 'selected' : '' %>>
+                    <%= p.path %><%= p.manufacturer ? ` — ${p.manufacturer}` : '' %>
+                  </option>
+                <% }) %>
+                <% if (cfg.pclc_port && !ports.find(p => p.path === cfg.pclc_port)) { %>
+                  <option value="<%= cfg.pclc_port %>" selected><%= cfg.pclc_port %></option>
+                <% } %>
+              </select>
+            </div>
+            <% const _pcCustomPort = cfg.pclc_port && !ports.find(p => p.path === cfg.pclc_port); %>
+            <button type="button" class="port-manual-toggle <%= _pcCustomPort ? 'is-open' : '' %>" aria-expanded="<%= _pcCustomPort ? 'true' : 'false' %>">
+              <svg class="port-manual-toggle__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+              <span><%= t('client.settings.escribir_el_path_a_mano') %></span>
+            </button>
+            <input class="vt-inp is-mono port-manual <%= _pcCustomPort ? '' : 'is-hidden' %>" type="text"
+              placeholder="COM3"
+              value="<%= cfg.pclc_port || '' %>" style="margin-top:7px;font-size:13px">
+          </div>
+          <div class="vt-field">
+            <label><%= t('settings.pclc_velocidad') %></label>
+            <input class="vt-inp is-mono" type="number" name="pclc_baud" min="300" list="baud-options" value="<%= cfg.pclc_baud || 9600 %>">
+          </div>
+          <div class="vt-field">
+            <label><%= t('client.settings.n_de_carriles') %></label>
+            <input class="vt-inp is-mono" type="number" name="pclc_lanes" min="1" max="8" value="<%= cfg.pclc_lanes || 4 %>">
+          </div>
         </div>
       </div>
 
@@ -1137,6 +1198,8 @@ const serialDiv = document.getElementById('serialSettings');
 const aggDiv = document.getElementById('aggSettings');
 const bartDiv = document.getElementById('bartSettings');
 const tictacDiv = document.getElementById('tictacSettings');
+const pclc = document.getElementById('optPclc');
+const pclcDiv = document.getElementById('pclcSettings');
 /* ── TicTac: conexión USB (autodetectada) o puerto serie, y estado de detección ── */
 const tictacTransport = document.getElementById('tictacTransport');
 function pickTictacTransport(){
@@ -1171,6 +1234,8 @@ function pickSource(){
   if (bartDiv) bartDiv.style.display = mode === 'bart' ? '' : 'none';
   if (tictacDiv) tictacDiv.style.display = mode === 'tictac' ? '' : 'none';
   if (mode === 'tictac') refreshTictacStatus();
+  if (pclc) pclc.classList.toggle('is-sel', mode === 'pclc');
+  if (pclcDiv) pclcDiv.style.display = mode === 'pclc' ? '' : 'none';
 }
 document.querySelectorAll('input[name="serial_mode"]').forEach(r => r.addEventListener('change', pickSource));
 pickSource();
@@ -2038,6 +2103,7 @@ async function refreshPortsHandler(e) {
 document.getElementById('refreshPorts')?.addEventListener('click', refreshPortsHandler);
 document.getElementById('refreshPortsAgg')?.addEventListener('click', refreshPortsHandler);
 document.getElementById('refreshPortsTictac')?.addEventListener('click', e => { refreshTictacStatus(); refreshPortsHandler(e); });
+document.getElementById('refreshPortsPclc')?.addEventListener('click', refreshPortsHandler);
 
 /* ── túnel público (Cloudflare del club) ── */
 function tunnelModeUi() {

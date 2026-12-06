@@ -352,6 +352,15 @@ class SettingsController {
       else                            circuits = [];
     }
 
+    // Arduino con el protocolo de PC Lap Counter: un circuito por un puerto COM.
+    // 9600 por defecto (el del protocolo; PCLC ≥ 5.40 deja cambiarlo).
+    const pcPort  = String(req.body.pclc_port || '').trim();
+    const pcBaud  = parseInt(req.body.pclc_baud || '9600', 10) || 9600;
+    const pcLanes = Math.max(1, Math.min(8, parseInt(req.body.pclc_lanes || '4', 10) || 4));
+    if (serial_mode === 'pclc') {
+      circuits = pcPort ? [{ type: 'pclc', port: pcPort, baud: pcBaud, lanes: pcLanes }] : [];
+    }
+
     Settings.setMany({
       serial_mode:          serial_mode || 'simulation',
       circuits_serial:      JSON.stringify(circuits),
@@ -364,6 +373,9 @@ class SettingsController {
       tictac_port:          ttPort,
       tictac_baud:          String(ttBaud),
       tictac_lanes:         String(ttLanes),
+      pclc_port:            pcPort,
+      pclc_baud:            String(pcBaud),
+      pclc_lanes:           String(pcLanes),
       sim_lanes:            sim_lanes   || '6',
       sim_avg_ms:           sim_avg_ms  || '12000',
       training_circuit_id:  String(trainingCircuitId),
@@ -398,7 +410,7 @@ class SettingsController {
       if (!infolapOn && InfolapServer.isRunning)  InfolapServer.stop();
     } catch (e) { console.warn('[Settings] Infolap toggle failed:', e.message); }
 
-    if ((serial_mode === 'serial' || serial_mode === 'serial_agg' || serial_mode === 'bart' || serial_mode === 'tictac') && circuits.length > 0) {
+    if ((serial_mode === 'serial' || serial_mode === 'serial_agg' || serial_mode === 'bart' || serial_mode === 'tictac' || serial_mode === 'pclc') && circuits.length > 0) {
       await SerialService.closeAll();
       SerialService.init(); // re-reads frame gap + reconnects (DS-300 or BART)
     } else {
@@ -421,6 +433,8 @@ class SettingsController {
       src = req.t('settings.labels_v_circuit_v2', { labels: labels, v: circuits.length, v2: circuits.length === 1 ? '' : 's' });
     } else if (serial_mode === 'tictac') {
       src = `TicTac (${ttTransport === 'usb' ? 'USB' : (ttPort || '—')})`;
+    } else if (serial_mode === 'pclc') {
+      src = pcPort ? `Arduino PC Lap Counter (${pcPort} @ ${pcBaud})` : req.t('settings.simulation');
     } else if (serial_mode === 'serial_agg') {
       src = req.t('settings.ds_300_aggregator_aggboxes_box_v_v2_lanes', { aggBoxes: aggBoxes, v: aggBoxes === 1 ? '' : 'es', v2: aggBoxes * 8, v3: aggBoxes === 1 ? '' : 's' });
     } else {
