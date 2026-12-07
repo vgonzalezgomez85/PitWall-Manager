@@ -20,20 +20,17 @@
 // convertidores USB de sensores, puentes DS sin caja…). Ver lib/pclcProtocol.js.
 //
 // El aparato solo avisa de los pasos por meta: no tiene reloj de carrera ni
-// semáforo propios. Así que PitWall lleva la carrera entera, como en simulación:
-// sendGo hace el semáforo de 3 s y arranca, sendPause/sendResume/sendStop pausan,
-// reanudan y cortan. Se expone con la misma forma que el TicTac (remoteGo) para que
-// las sesiones se muevan con las señales race_* de la conexión, y de paso se le
-// mandan al aparato las luces del semáforo y la corriente de la pista ([SL..],
-// [PW..]); si el sketch no las usa, las ignora. Sus botones [BTnn] mueven la
-// carrera igual que los de la pantalla.
+// semáforo propios. PitWall lleva la carrera (ControlCarrera) y le manda las luces
+// del semáforo y la corriente de la pista ([SL..], [PW..]); si el sketch no las
+// usa, las ignora. Sus botones [BTnn] mueven la carrera igual que los de la pantalla.
 //
 // El tiempo de vuelta: si el aparato lo mide ([SFnn$ms] o [SFnn?hora]) se usa el
 // suyo; si no, la resta de las horas de llegada al PC (precisión del USB-serie:
 // pocos ms).
 const { performance } = require('perf_hooks');
-const DebugLogger  = require('./DebugLogger');
-const FrameMonitor = require('./FrameMonitor');
+const DebugLogger    = require('./DebugLogger');
+const FrameMonitor   = require('./FrameMonitor');
+const ControlCarrera = require('./ControlCarrera');
 const P = require('../lib/pclcProtocol');
 
 const MIN_CROSSING_MS  = 500;      // rebote: dos cruces del mismo carril en < 0,5 s
@@ -41,34 +38,16 @@ const MAX_LAP_MS       = 240000;   // > 240 s fuera de manga = otra sesión: el 
 const RECONNECT_MAX_MS = 10000;
 const RAW_LOG_MAX      = 2000;
 const BUF_MAX          = 1024;
-const LUCES_SEMAFORO   = 5;
-// Esperas (los tests las acortan).
-const TIEMPOS = {
-  semaforo: 3000,   // del GO (o la reanudación) al verde, como el semáforo de PitWall
-};
+const NUM_LUZ = { GO: P.LUZ.GO, STOP: P.LUZ.STOP, AMARILLA: P.LUZ.AMARILLA };
 
-class PclcConnection {
-  static get TIEMPOS() { return TIEMPOS; }
-
+class PclcConnection extends ControlCarrera {
   // Mismas posiciones que CircuitConnection/BartConnection/TicTacConnection.
   constructor(circuitIndex, laneOffset, onCrossing, onGo, onStop, onPause, onResume, onGoSignal, onFinish, onResumeSignal, onSemaphoreStep, onHeartbeat, onLinkChange) {
-    const noop = () => {};
+    super({ onGo, onStop, onPause, onResume, onGoSignal, onResumeSignal });
     this._circuitIndex = circuitIndex;
     this._laneOffset   = laneOffset;
     this._onCrossing   = onCrossing;
-    this._onGo            = onGo || noop;
-    this._onStop          = onStop || noop;
-    this._onPause         = onPause || noop;
-    this._onResume        = onResume || noop;
-    this._onGoSignal      = onGoSignal || noop;
-    this._onResumeSignal  = onResumeSignal || noop;
-    this._onLinkChange    = onLinkChange || noop;
-
-    // null (no se sabe: p. ej. PitWall se reinició con manga viva) · 'reposo' ·
-    // 'arrancando' · 'corriendo' · 'pausa' · 'reanudando'.
-    this._estado    = null;
-    this._timers    = [];
-    this._corriente = null;
+    this._onLinkChange = onLinkChange || (() => {});
 
     this.isPclc       = true;
     this._lanes       = 8;
@@ -91,7 +70,6 @@ class PclcConnection {
   get lastHeartbeatTs() { return null; }
   get path()            { return this._connected ? (this._port?.path ?? null) : null; }
   get rawLog()          { return [...this._rawLog]; }
-  get estado()          { return this._estado; }
 
   // ── Transporte serie ──────────────────────────────────────────────────────
   async connect(portPath, baudRate, opts = {}) {
@@ -176,93 +154,8 @@ class PclcConnection {
     return true;
   }
 
-  _ponerCorriente(on) {
-    this._corriente = on;
-    this._escribir(P.corriente(0, on));
-  }
-
-  _lucesSemaforo(on) {
-    const m = [];
-    for (let n = 1; n <= LUCES_SEMAFORO; n++) m.push(P.luz(n, on));
-    this._escribir(...m);
-  }
-
-  _despues(ms, fn) {
-    const t = setTimeout(() => { this._timers = this._timers.filter(x => x !== t); fn(); }, ms);
-    this._timers.push(t);
-  }
-  _limpiarEspera() {
-    for (const t of this._timers) clearTimeout(t);
-    this._timers = [];
-  }
-
-  // Semáforo físico: las 5 luces se encienden una a una y al verde se apagan,
-  // se enciende la de GO y vuelve la corriente.
-  _semaforo(alVerde) {
-    this._limpiarEspera();
-    this._lucesSemaforo(false);
-    this._escribir(P.luz(P.LUZ.GO, false));
-    const paso = TIEMPOS.semaforo / (LUCES_SEMAFORO + 1);
-    for (let n = 1; n <= LUCES_SEMAFORO; n++) this._despues(paso * n, () => this._escribir(P.luz(n, true)));
-    this._despues(TIEMPOS.semaforo, () => {
-      this._lucesSemaforo(false);
-      this._escribir(P.luz(P.LUZ.STOP, false), P.luz(P.LUZ.GO, true));
-      this._ponerCorriente(true);
-      alVerde();
-    });
-  }
-
-  // GO de PitWall. `durationMs` vacío = sesión sin tiempo (entreno libre) o, desde
-  // un botón del aparato, la duración de la carrera.
-  sendGo(durationMs) {
-    if (this._estado === 'arrancando') return;
-    this._arranque(durationMs || 0);
-  }
-
-  _arranque(durationMs) {
-    this._estado = 'arrancando';
-    this._ponerCorriente(false);
-    this._onGoSignal(durationMs);
-    this._semaforo(() => {
-      this.sendStart();
-      this._estado = 'corriendo';
-      this._onGo();
-    });
-  }
-
-  sendPause() {
-    if (this._estado !== 'corriendo' && this._estado !== null) return;
-    this._pausar();
-  }
-
-  _pausar() {
-    this._limpiarEspera();
-    this._estado = 'pausa';
-    this._ponerCorriente(false);
-    this._escribir(P.luz(P.LUZ.GO, false), P.luz(P.LUZ.STOP, true));
-    this._onPause();
-  }
-
-  sendResume() {
-    if (this._estado !== 'pausa' && this._estado !== null) return;
-    this._estado = 'reanudando';
-    this._onResumeSignal();
-    this._semaforo(() => {
-      this._estado = 'corriendo';
-      this._onResume();
-    });
-  }
-
-  // PitWall ya ha cerrado lo suyo (fin, stop, fin de pole o de entreno): solo
-  // falta cortar la corriente y encender la luz de STOP.
-  sendStop() {
-    this._limpiarEspera();
-    if (this._estado === 'reposo') return;
-    this._estado = 'reposo';
-    this._ponerCorriente(false);
-    this._lucesSemaforo(false);
-    this._escribir(P.luz(P.LUZ.GO, false), P.luz(P.LUZ.STOP, true));
-  }
+  _aplicarCorriente(on) { this._escribir(P.corriente(0, on)); }
+  _aplicarLuces(cambios) { this._escribir(...cambios.map(([luz, on]) => P.luz(NUM_LUZ[luz] || luz, on))); }
 
   // Cada carril empieza de cero: el primer cruce tras el GO sale sin tiempo y
   // TimingService lo cuenta como la vuelta de salida desde el GO.
@@ -274,31 +167,6 @@ class PclcConnection {
   importLaneState(s) {
     if (!s || !s.last) return;
     this._lastByLane = new Map([...s.last].map(([k, v]) => [k, { ...v }]));
-  }
-
-  // ── Botones del aparato ───────────────────────────────────────────────────
-  _onBoton(codigo) {
-    const B = P.BOTON;
-    const e = this._estado;
-    const parado = e === null || e === 'reposo';
-    switch (codigo) {
-      case B.ARRANCAR:       if (parado) this._arranque(null); return;
-      case B.REANUDAR:       if (e === 'pausa') this.sendResume(); return;
-      case B.PAUSA:          if (e === 'corriendo') this._pausar(); return;
-      case B.ARRANCAR_PAUSA:
-        if (parado)                 this._arranque(null);
-        else if (e === 'corriendo') this._pausar();
-        else if (e === 'pausa')     this.sendResume();
-        return;
-      case B.FIN:
-        if (e === 'reposo') return;
-        this.sendStop();
-        this._onStop();
-        return;
-      case B.CORRIENTE_OFF:    this._ponerCorriente(false); return;
-      case B.CORRIENTE_ON:     this._ponerCorriente(true);  return;
-      case B.CORRIENTE_ON_OFF: this._ponerCorriente(!this._corriente); return;
-    }
   }
 
   // ── Entrada ───────────────────────────────────────────────────────────────
@@ -329,7 +197,7 @@ class PclcConnection {
     if (d.tipo === 'boton') {
       console.log(`[PCLC C${this._circuitIndex + 1}] Botón ${d.nombre} (BT${d.codigo}) — estado ${this._estado}`);
       DebugLogger.log('pclc_boton', { circuit: this._circuitIndex + 1, codigo: d.codigo, estado: this._estado });
-      this._onBoton(d.codigo);
+      this._accion(d.codigo);
       return;
     }
     if (d.tipo !== 'cruce') {

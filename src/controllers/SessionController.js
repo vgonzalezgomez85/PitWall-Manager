@@ -196,6 +196,19 @@ class SessionController {
     res.redirect(`/races/${race.id}/mangas/${manga.id}/live`);
   }
 
+  // POST /races/:id/mangas/:mangaId/yellow — bandera amarilla (Arduino, Phidget):
+  // pausa de PitWall con la luz amarilla; se quita con «reanudar».
+  static async yellow(req, res) {
+    const race  = Race.findById(req.params.id);
+    const manga = Manga.findById(req.params.mangaId);
+    if (!race || !manga) return res.status(404).render('error', { t: req.t, code: 404, message: req.t('errors.not_found') });
+    if (TimingService.activeMangaId === manga.id && SerialService.amarillaDisponible && !TimingService.isPaused) {
+      SerialService.sendAmarilla();
+      await SessionController._waitFor(() => TimingService.isPaused);
+    }
+    res.redirect(`/races/${race.id}/mangas/${manga.id}/live`);
+  }
+
   // Lo que pide la caja llega con su trama un momento después: se espera antes de
   // recargar la página para que salga ya en el estado nuevo. Nunca más de lo que
   // tarda TicTacConnection en seguir por su cuenta si el aparato no contesta.
@@ -509,6 +522,8 @@ class SessionController {
     const isBart       = SerialService.isBart;
     const isTicTac     = SerialService.isTicTac;
     const softwareGo   = SerialService.softwareGo;
+    const fuenteGo     = SerialService.isPclc ? 'Arduino' : SerialService.isPhidget ? 'Phidget' : null;
+    const amarillaActiva = SerialService.amarillaActiva;
     const isPaused     = TimingService.isPaused && isActive;
     const liveOrder = require('../models/Settings').get('live_order', 'projected') === 'laps' ? 'laps' : 'projected';
 
@@ -517,7 +532,7 @@ class SessionController {
     const goStrip = localReq && ['pending', 'active'].includes(race.status) && !!Manga.findFirstPending(race.id);
     const goOwner = goStrip ? GoOwnerService.publicState() : null;
 
-    res.render('races/live', { t: req.t, liveOrder, goStrip, goOwner, race, manga, tanda, lanes, laps, isActive, standings, projection, prevLapsByLane, totalMangas, totalTandas, totalRaceMs, effectiveMangaDurationMs, teamMembersByLane, activeDriversByLane, raceBestLaps, hasBestLaps, hasQrCheckin, nextTanda, sectorsReady, allParticipants, nextLaneByLane, nextMangaInfo, nextPendingMangaId, raceOver, isSimulating, isBart, isTicTac, softwareGo, isPaused,
+    res.render('races/live', { t: req.t, liveOrder, goStrip, goOwner, race, manga, tanda, lanes, laps, isActive, standings, projection, prevLapsByLane, totalMangas, totalTandas, totalRaceMs, effectiveMangaDurationMs, teamMembersByLane, activeDriversByLane, raceBestLaps, hasBestLaps, hasQrCheckin, nextTanda, sectorsReady, allParticipants, nextLaneByLane, nextMangaInfo, nextPendingMangaId, raceOver, isSimulating, isBart, isTicTac, fuenteGo, amarillaActiva, softwareGo, isPaused,
       warmupEnabled: require('../services/SprintExtras').warmupEnabled(race) });
   }
 

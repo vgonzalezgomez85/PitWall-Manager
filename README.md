@@ -137,6 +137,20 @@ Es un dispositivo USB HID, no un puerto COM: PitWall lo **detecta solo** (VID `0
 ### Arduino (protocolo PC Lap Counter)
 Cualquier aparato que funcione con PC Lap Counter en modo «Arduino» (un Arduino del club, un convertidor USB de sensores, un puente DS sin caja), por un puerto COM: 9600 baudios por defecto, de 1 a 8 carriles. Sigue el protocolo Arduino de PC Lap Counter v1.06 (`[SFnn]`, `[SFnn$ms]`, `[SFnn?HH:MM:SS.mmm]`, botones `[BTnn]`). El aparato solo da los pasos por meta, así que **PitWall dirige la carrera**: semáforo de 3 s, pausa, reanudación, stop y fin por tiempo, en mangas, entrenos, pole y warm-up. Si el aparato tiene luces o relés, PitWall le manda el semáforo (`[SLln]`) y le abre y corta la corriente (`[PWnn]`); sus botones hacen lo mismo que los de la pantalla. El tiempo de vuelta es el del aparato si lo manda; si no, el que mide PitWall al recibir cada paso. Pit, stop & go, RFID y transpondedor se registran pero no se usan. Los mensajes se ven en Diagnóstico → Tramas con la etiqueta «Arduino». Probado solo con el emulador `scripts/pclc-emulador.ps1` (PowerShell), no con un aparato real.
 
+### Phidget (placas InterfaceKit de Phidget21)
+Las placas Phidget que se usan con PC Lap Counter (8/8/8, 0/16/16, 0/0/4, 0/0/8), con el mismo cableado. PitWall las lee **directamente por USB HID** con el módulo opcional `node-hid` (VID `0x06C2`), sin instalar la librería de Phidgets, en Windows, macOS y Linux. Cada placa se elige por su nº de serie; en Ajustes se dice qué entrada detecta cada carril (digital, con flanco de subida o bajada, o analógica con umbral), qué entradas son botones (arrancar, pausa, reanudar, fin, corriente) y qué salidas dan la corriente y encienden el semáforo (también en otra placa, p. ej. una 0/0/4 de relés). Como con el Arduino, **PitWall lleva la carrera**. **Diagnóstico → Prueba de entradas y salidas Phidget** enseña cada entrada en vivo y deja encender cada salida para montar la pista. Una placa solo la abre un programa: cerrar PC Lap Counter antes. Las 1018_3 nuevas (PHIDUSB) no valen (tampoco con PC Lap Counter). Sin probar todavía con placas reales. Protocolo en `docs/phidget/`.
+
+En Linux, las placas y el TicTac necesitan permiso sobre `/dev/hidraw*`. Por ejemplo, en `/etc/udev/rules.d/99-pitwall-hid.rules`:
+
+```
+# Phidget21 InterfaceKit
+KERNEL=="hidraw*", ATTRS{idVendor}=="06c2", MODE="0666"
+# TicTacSlot
+KERNEL=="hidraw*", ATTRS{idVendor}=="04d8", ATTRS{idProduct}=="0001", MODE="0666"
+```
+
+y después `sudo udevadm control --reload-rules && sudo udevadm trigger` (o desenchufar y volver a enchufar).
+
 ### BART
 Cronómetro BLE/TCP (Slot.it/Policar vía puente). También lo dirige PitWall.
 
@@ -226,6 +240,13 @@ taskkill /PID <PID> /F         # Windows
 - Comprobar en Ajustes → Fuente de datos → Arduino el puerto COM y la velocidad (9600 si no se ha cambiado en el aparato)
 - Cerrar PC Lap Counter u otro programa que tenga abierto ese puerto: solo uno puede leerlo
 - En Diagnóstico → Tramas deben verse sus mensajes con la etiqueta «Arduino»; si no llega nada, revisar el cable y el driver USB-Serial
+
+### La placa Phidget no se detecta o no se abre
+- Pulsar «Buscar placas» en Ajustes → Phidget: debe salir el modelo y el nº de serie
+- «No se pudo abrir la placa»: otro programa la tiene abierta (normalmente PC Lap Counter o el panel de control de Phidgets); cerrarlo
+- «versión no soportada»: es una placa nueva (PHIDUSB, p. ej. 1018_3), que no habla el protocolo antiguo
+- En Linux, la regla `udev` de arriba; en macOS, el permiso de «Monitorización de entrada»
+- Para ver si una entrada responde: Diagnóstico → Prueba de entradas y salidas Phidget
 
 ### La app móvil no encuentra el servidor
 - Verificar que el móvil y el PC están en la misma red WiFi

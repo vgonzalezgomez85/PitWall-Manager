@@ -55,9 +55,11 @@
       <% if (softwareGo) { %>
         <% const goTitle   = isBart   ? (t('live.arrancar_manga_bart'))
                            : isTicTac ? (t('live.arrancar_manga_tictac'))
+                           : fuenteGo ? t('live.arrancar_manga_fuente', { fuente: fuenteGo })
                                       : (t('live.arrancar_simulacion')); %>
         <% const stopTitle = isBart   ? (t('live.parar_manga_bart'))
                            : isTicTac ? (t('live.parar_manga_tictac'))
+                           : fuenteGo ? t('live.parar_manga_fuente', { fuente: fuenteGo })
                                       : (t('live.parar_simulacion')); %>
         <%# Duración por defecto: el 99 es el placeholder → ofrecer 10 min. %>
         <% const defaultDur = (race.manga_duration_minutes && race.manga_duration_minutes !== 99) ? race.manga_duration_minutes : 10; %>
@@ -81,9 +83,9 @@
         <% } else if (isActive) { %>
           <% if (isPaused) { %>
             <form id="resumeForm" action="/races/<%= race.id %>/mangas/<%= manga.id %>/resume" method="POST" style="display:inline">
-              <button class="lbtn lbtn--go" type="submit" data-remote="resume" title="<%= t('live.reanudar_manga') %>">
+              <button class="lbtn lbtn--go" type="submit" data-remote="resume" title="<%= amarillaActiva ? t('live.quitar_amarilla') : t('live.reanudar_manga') %>">
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
-                <span><%= t('live.reanudar') %></span>
+                <span><%= amarillaActiva ? t('live.quitar_amarilla') : t('live.reanudar') %></span>
               </button>
             </form>
           <% } else { %>
@@ -93,6 +95,15 @@
                 <span>PAUSE</span>
               </button>
             </form>
+            <% if (fuenteGo) { %>
+              <%# Bandera amarilla: pausa con la luz amarilla de la pista (Arduino, Phidget). %>
+              <form action="/races/<%= race.id %>/mangas/<%= manga.id %>/yellow" method="POST" style="display:inline">
+                <button class="lbtn" type="submit" title="<%= t('live.bandera_amarilla_d') %>" style="color:#f5c518">
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3h2v18H5zM8 4h11l-3 4.5L19 13H8z"/></svg>
+                  <span><%= t('live.bandera_amarilla') %></span>
+                </button>
+              </form>
+            <% } %>
           <% } %>
           <form action="/races/<%= race.id %>/mangas/<%= manga.id %>/stop" method="POST" style="display:inline"
             onsubmit="return confirm('<%= t('live.parar_la_manga_y_borrar_las_vueltas_registradas') %>')">

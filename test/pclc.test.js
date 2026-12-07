@@ -266,6 +266,39 @@ test('los botones del aparato arrancan, pausan, reanudan y paran', async () => {
   assert.deepEqual(a.salida(), ['[PW001]', '[PW000]']);
 });
 
+test('bandera amarilla (BT09): pausa con la luz amarilla y se quita con el mismo botón', async () => {
+  a.msg('BT09', 0);
+  assert.deepEqual(senales, [], 'parado: no hace nada');
+  a.conn.sendGo(60000);
+  await espera(45);
+  a.escrito.length = 0;
+  a.msg('BT09', 0);
+  assert.equal(a.conn.amarilla, true);
+  assert.deepEqual(a.salida(), ['[PW000]', '[SL060]', '[SL071]', '[SL081]']);
+  a.conn.sendPause();   // eco de TimingService: no repite
+  a.escrito.length = 0;
+  a.msg('BT09', 0);
+  assert.equal(a.salida()[0], '[SL080]', 'al quitarla se apaga la amarilla y empieza el semáforo');
+  await espera(45);
+  assert.equal(a.conn.amarilla, false);
+  assert.deepEqual(senales, ['race_go:60000', 'race_started', 'race_paused', 'race_resume_signal', 'race_resumed']);
+});
+
+test('bandera amarilla: «reanudar» o STOP también la quitan', async () => {
+  a.conn.sendGo(60000);
+  await espera(45);
+  a.msg('BT09', 0);
+  a.escrito.length = 0;
+  a.conn.sendStop();
+  assert.ok(a.salida().includes('[SL080]'));
+  assert.equal(a.conn.amarilla, false);
+  a.conn.sendGo(60000);
+  await espera(45);
+  a.msg('BT09', 0);
+  a.msg('BT02', 0);
+  assert.equal(a.conn.amarilla, false);
+});
+
 // ── SerialService ────────────────────────────────────────────────────────────
 
 test('con el Arduino, PitWall da el GO, termina por tiempo y no es BART ni TicTac', () => {
@@ -327,4 +360,22 @@ test('GO de la manga con el Arduino: deja la manga lista para el verde y hace el
   assert.equal(TimingService._pendingSetup.manga.id, e.mangaId);
   assert.equal(GoOwnerService.decide().owner, 'race');
   TimingService.clearPendingManga();
+});
+
+test('botón «Amarilla» del directo: pausa la manga con la luz amarilla y «reanudar» la quita', async () => {
+  const e = unEquipo();
+  darGo(e, 60 * 60000);
+  a.conn._estado = 'corriendo';
+  a.escrito.length = 0;
+  const req = { params: { id: String(e.raceId), mangaId: String(e.mangaId) }, body: {}, t: k => k, xhr: false, get: () => '' };
+  const res = { status() { return res; }, json() {}, redirect() {}, render() {} };
+  await SessionController.yellow(req, res);
+  assert.equal(TimingService.isPaused, true);
+  assert.equal(SerialService.amarillaActiva, true);
+  assert.ok(a.salida().includes('[SL081]'));
+  SessionController.resume(req, res);
+  assert.equal(SerialService.amarillaActiva, false);
+  assert.ok(a.salida().includes('[SL080]'));
+  await espera(45);
+  assert.equal(TimingService.isPaused, false);
 });

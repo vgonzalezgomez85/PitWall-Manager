@@ -13,6 +13,24 @@ sección que toque: **Añadido** (nuevo), **Mejorado** (existente a mejor),
 
 ---
 
+## [1.72.0] — 2026-12-07
+
+### Añadido
+- **Nueva fuente de datos: «Phidget»**. Para clubes que cuentan vueltas con **PC Lap Counter y una placa Phidget**: se puede pasar a PitWall con la misma placa y el mismo cableado. Valen las InterfaceKit antiguas: **8/8/8** (hasta la 1018_2), **0/16/16**, **0/0/4** y **0/0/8**. PitWall las lee directamente por USB en Windows, macOS y Linux, sin instalar la librería de Phidgets (en Linux hace falta la regla `udev` del README).
+- En **Ajustes → Fuente de datos → Phidget** eliges cada placa por su **nº de serie**, cuántos carriles detecta y qué hace cada entrada y salida:
+  - qué entrada detecta cada carril, y si cuenta al activarse o al desactivarse (para no tener que recablear los sensores). En la 8/8/8 también sirven las **entradas analógicas**, con un umbral.
+  - qué entradas son **botones de la pista**: arrancar, pausa, reanudar, arrancar/pausa/reanudar, fin de carrera y corriente ON/OFF.
+  - qué salidas dan la **corriente** y encienden el **semáforo** (5 luces, GO y STOP), con la opción de invertirlas como en PC Lap Counter. La corriente puede ir en otra placa, por ejemplo una 0/0/4 de relés.
+  - Si una entrada o salida está usada dos veces, Ajustes te avisa al guardar.
+- La placa solo avisa de los pasos por meta, así que **PitWall lleva la carrera**, igual que con el Arduino: GO con semáforo de 3 s, pausa, reanudar y STOP, y la manga se cierra justo al acabar el tiempo. Vale para mangas, pole, entrenos y warm-up.
+- **Diagnóstico → Prueba de entradas y salidas Phidget**: ves cada entrada de la placa en vivo (pasa un coche y mira cuál se enciende) y puedes encender o apagar cada salida. Sirve para montar la pista. Con una sesión en pista las salidas no se pueden tocar.
+- Si la placa no se puede abrir porque PC Lap Counter (u otro programa) la tiene abierta, la prueba de entradas y salidas lo dice. PitWall sigue buscándola y se engancha sola al cerrarlo o al volver a enchufarla.
+- **Bandera amarilla** con el Arduino y la Phidget, como en PC Lap Counter: **pausa la manga**, corta la corriente, enciende la luz de STOP y además la **luz amarilla** (la de «pace car»). Se da con el botón del aparato (`[BT09]` en el Arduino, el botón «Bandera amarilla» de la placa Phidget) o con el botón **Amarilla** del directo, junto a PAUSE. Se quita con el mismo botón del aparato o con **Quitar amarilla** en el directo: semáforo de 3 s y sigue la manga, como una reanudación normal. En la Phidget, la luz amarilla se asigna en Ajustes como las del semáforo.
+
+### Corregido
+- **Guardar Ajustes con BART daba error** después de guardar: el aviso de confirmación usaba el nombre y la dirección del Master sin tenerlos. Ahora dice «BART (BLE) — buscando "…"» con los nombres de los Master, o «BART (TCP host:puerto)».
+- **Directo con el Arduino**: los botones GO y STOP decían «Arrancar simulación» y «Parar simulación». Ahora dicen «Arrancar manga (Arduino)» y «Parar manga (Arduino)», y con una placa Phidget, «(Phidget)».
+
 ## [1.71.1] — 2026-12-07
 
 ### Corregido

@@ -717,7 +717,7 @@ class SerialServiceClass extends EventEmitter {
     // ruta: todos conectan los circuitos de circuits_serial; el type/boxes de
     // cada entrada decide CircuitConnection (una o N cajas), BartConnection o
     // TicTacConnection.
-    if (mode === 'serial' || mode === 'serial_agg' || mode === 'bart' || mode === 'tictac' || mode === 'pclc') {
+    if (mode === 'serial' || mode === 'serial_agg' || mode === 'bart' || mode === 'tictac' || mode === 'pclc' || mode === 'phidget') {
       const circuitsJson = Settings.get('circuits_serial', '[]');
       let circuits = [];
       try { circuits = JSON.parse(circuitsJson); } catch {}
@@ -766,7 +766,7 @@ class SerialServiceClass extends EventEmitter {
       const type = cfg.type || 'ds300';
       // Callbacks idénticos para cualquier fuente: lo que cambia es de dónde
       // salen los cruces, no cómo se reemiten. Aguas abajo nadie nota la fuente.
-      const source = type === 'bart' ? 'bart' : type === 'tictac' ? 'tictac' : type === 'pclc' ? 'pclc' : 'ds300';
+      const source = type === 'bart' ? 'bart' : type === 'tictac' ? 'tictac' : type === 'pclc' ? 'pclc' : type === 'phidget' ? 'phidget' : 'ds300';
       const callbacks = [
         i,
         laneOffset,
@@ -828,6 +828,18 @@ class SerialServiceClass extends EventEmitter {
           await conn.connect(cfg.port, cfg.baud || 9600, { lanes });
         } catch (e) {
           console.warn(`[SerialService] PCLC C${i + 1}: ${e.message} — reintentando en segundo plano`);
+        }
+      } else if (type === 'phidget') {
+        // Placa InterfaceKit de Phidget21 por USB HID: { type:'phidget', serial?, lanes,
+        // entradas, salidas, invertir } (ver PhidgetConnection). Como el TicTac, busca la
+        // placa sola y se engancha cuando aparece. lanes = 0: placa solo de salidas.
+        const PhidgetConnection = require('./PhidgetConnection');
+        lanes = Math.max(0, parseInt(cfg.lanes, 10) || 0);
+        conn  = new PhidgetConnection(...callbacks);
+        try {
+          await conn.connect(cfg);
+        } catch (e) {
+          console.warn(`[SerialService] Phidget C${i + 1}: ${e.message} — reintentando en segundo plano`);
         }
       } else {
         // Circuito DS-300: { port, baud, lanes, dataBits, ... }
@@ -1093,6 +1105,11 @@ class SerialServiceClass extends EventEmitter {
   sendStop(circuit)   { this._sendToCircuits('sendStop',   circuit); }
   sendPause(circuit)  { this._sendToCircuits('sendPause',  circuit); }
   sendResume(circuit) { this._sendToCircuits('sendResume', circuit); }
+  // Bandera amarilla: solo las fuentes en las que PitWall lleva la carrera con
+  // ControlCarrera (Arduino, Phidget). Es una pausa con la luz amarilla.
+  sendAmarilla(circuit) { this._sendToCircuits('sendAmarilla', circuit); }
+  get amarillaDisponible() { return this._connections.some(c => c && typeof c.sendAmarilla === 'function'); }
+  get amarillaActiva()     { return this._connections.some(c => c && c.amarilla); }
   sendClear(circuit)  { this._sendToCircuits('sendClear',  circuit); }
   // GO con la duración de la manga (TicTac: la orden lleva el tiempo programado).
   sendGo(durationMs) {
@@ -1133,20 +1150,22 @@ class SerialServiceClass extends EventEmitter {
   // Los botones GO/PAUSE/REANUDAR de PitWall solo mandan la orden a la caja (TicTac:
   // C1..C4) y la carrera la mueven sus tramas de evento, como las de un DS. Nada de
   // semáforo ni arranque propios: la caja lleva el semáforo y el relé de la pista.
-  get remoteGo()       { return this.isTicTac || this.isPclc; }
+  get remoteGo()       { return this.isTicTac || this.isPclc || this.isPhidget; }
   // Arduino con el protocolo de PC Lap Counter: solo manda cruces (y botones). Se
   // mueve como un TicTac que no contesta: PitWall hace el semáforo y lleva la carrera.
   get isPclc()         { return this._connections.some(c => c && c.isPclc); }
+  // Placa Phidget21 (InterfaceKit): como el Arduino, solo entradas y salidas.
+  get isPhidget()      { return this._connections.some(c => c && c.isPhidget); }
   // Fuentes con botones GO/PAUSE/STOP en PitWall: BART, simulación y TicTac. En
   // BART y simulación PitWall da el GO (semáforo + arranque de todos los
   // circuitos); con TicTac los botones mandan la orden a la caja (remoteGo). En
   // un DS manda la caja.
-  get softwareGo()     { return this.isBart || this.isSimulating || this.isTicTac || this.isPclc; }
+  get softwareGo()     { return this.isBart || this.isSimulating || this.isTicTac || this.isPclc || this.isPhidget; }
   // Fuentes en las que el temporizador de PitWall cierra la manga justo al agotar el
   // tiempo (el respaldo de 30 s de silencio es para el DS). El TicTac sí avisa del
   // fin, pero su reloj arranca con el mismo verde: cerrar a la hora no espera a
   // su trama y no depende de ella.
-  get endsByTimer()    { return this.isSimulating || this.isTicTac || this.isPclc; }
+  get endsByTimer()    { return this.isSimulating || this.isTicTac || this.isPclc || this.isPhidget; }
   // True si alguna conexión es un agrupador (varias cajas DS en un puerto). En
   // ese caso hay UNA sola señal de GO/fin/pausa para TODOS los circuitos que
   // cubre (como en simulación/BART), así que app.js opera sobre todos a la vez.
@@ -1199,7 +1218,8 @@ class SerialServiceClass extends EventEmitter {
       isBart:          !!c.isBart,
       isTicTac:        !!c.isTicTac,
       isPclc:          !!c.isPclc,
-      label:           c.isTicTac ? 'TicTac' : c.isPclc ? 'Arduino' : c.isBart ? 'BART' : modelInfo(c._model).label,
+      isPhidget:       !!c.isPhidget,
+      label:           c.isTicTac ? 'TicTac' : c.isPclc ? 'Arduino' : c.isPhidget ? 'Phidget' : c.isBart ? 'BART' : modelInfo(c._model).label,
       path:            c.path ?? null,
       connected:       simulating ? true : !!c.connected,
       lastHeartbeatTs: c.lastHeartbeatTs ?? null,

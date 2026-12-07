@@ -145,6 +145,16 @@ const navItems = [
           <div class="vt-opt__t">Arduino</div>
           <div class="vt-opt__d"><%= t('settings.pclc_opcion') %></div>
         </label>
+
+        <label class="vt-opt <%= cfg.serial_mode === 'phidget' ? 'is-sel' : '' %>" id="optPhidget">
+          <input type="radio" name="serial_mode" value="phidget" <%= cfg.serial_mode === 'phidget' ? 'checked' : '' %>>
+          <div class="vt-opt__radio"><svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg></div>
+          <div class="vt-opt__ico">
+            <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10v4M11 10v4M15 10v4M19 3v3M5 3v3"/></svg>
+          </div>
+          <div class="vt-opt__t">Phidget</div>
+          <div class="vt-opt__d"><%= t('settings.phidget_opcion') %></div>
+        </label>
       </div>
 
       <!-- ── Simulation ──────────────────────────────────────────────────── -->
@@ -428,6 +438,28 @@ const navItems = [
             <input class="vt-inp is-mono" type="number" name="pclc_lanes" min="1" max="8" value="<%= cfg.pclc_lanes || 4 %>">
           </div>
         </div>
+      </div>
+
+      <!-- ── Phidget (placas InterfaceKit de Phidget21) ───────────────────── -->
+      <div id="phidgetSettings" style="display:none;margin-top:26px">
+        <div class="vt-sub">
+          <div>
+            <h3><%= t('settings.phidget_titulo') %></h3>
+            <p class="vt-sub__p"><%= t('settings.phidget_explicacion') %></p>
+          </div>
+          <div class="vt-sub__actions">
+            <button type="button" class="vt-btn vt-btn--ghost vt-btn--sm" id="phidgetBuscar">
+              <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v5h-5"/></svg>
+              <%= t('settings.phidget_buscar') %>
+            </button>
+            <a class="vt-btn vt-btn--ghost vt-btn--sm" href="/diagnostico/phidget"><%= t('settings.phidget_probar_io') %></a>
+          </div>
+        </div>
+        <div class="vt-hint" id="phidgetDetectadas" style="margin-top:10px">…</div>
+        <div id="phidgetPlacas"></div>
+        <div class="vt-hint" id="phidgetRepetidas" style="display:none;color:var(--vt-red,#e5484d)"></div>
+        <button type="button" class="vt-btn vt-btn--ghost vt-btn--sm" id="phidgetAnadir" style="margin-top:12px">+ <%= t('settings.phidget_anadir') %></button>
+        <input type="hidden" name="phidget_config" id="phidgetConfig" value="<%= cfg.phidget_config || '[]' %>">
       </div>
 
       <!-- ── Multi-circuit serial ───────────────────────────────────────── -->
@@ -1184,6 +1216,7 @@ const navItems = [
 
 <script src="/js/laneColors.js"></script>
 <script src="/js/remote-keys-core.js"></script>
+<script src="/js/phidget-settings.js?v=<%= Date.now() %>"></script>
 <script>
 const LANG = "<%= lang %>";
 
@@ -1236,6 +1269,11 @@ function pickSource(){
   if (mode === 'tictac') refreshTictacStatus();
   if (pclc) pclc.classList.toggle('is-sel', mode === 'pclc');
   if (pclcDiv) pclcDiv.style.display = mode === 'pclc' ? '' : 'none';
+  const phOpt = document.getElementById('optPhidget');
+  const phDiv = document.getElementById('phidgetSettings');
+  if (phOpt) phOpt.classList.toggle('is-sel', mode === 'phidget');
+  if (phDiv) phDiv.style.display = mode === 'phidget' ? '' : 'none';
+  if (mode === 'phidget' && window.PhidgetSettings) window.PhidgetSettings.detectar();
 }
 document.querySelectorAll('input[name="serial_mode"]').forEach(r => r.addEventListener('change', pickSource));
 pickSource();

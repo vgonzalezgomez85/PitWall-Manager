@@ -133,6 +133,7 @@
       + (source === 'bart' ? '<span class="vt-frame__src">BART</span>' : '')
       + (source === 'tictac' ? '<span class="vt-frame__src">TicTac</span>' : '')
       + (source === 'pclc' ? '<span class="vt-frame__src">Arduino</span>' : '')
+      + (source === 'phidget' ? '<span class="vt-frame__src">Phidget</span>' : '')
       + (f.badge ? '<span class="vt-frame__badge">' + esc(f.badge) + '</span>' : '')
       + '<span class="vt-frame__label">' + esc(etiqueta(f) || kind) + '</span>';
 

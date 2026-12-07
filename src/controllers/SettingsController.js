@@ -68,6 +68,28 @@ class SettingsController {
     res.json(TicTacConnection.listDevices());
   }
 
+  // Placas Phidget21 conectadas (modelo, versión, nº de serie), para el editor de Ajustes.
+  static phidgetDevices(req, res) {
+    const PhidgetConnection = require('../services/PhidgetConnection');
+    res.json(PhidgetConnection.listDevices());
+  }
+
+  // JSON del editor → entradas de circuits_serial. La conexión vuelve a validar las IO.
+  static _phidgetPlacas(raw) {
+    let lista;
+    try { lista = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw; } catch { lista = []; }
+    if (!Array.isArray(lista)) return [];
+    const obj = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+    return lista.slice(0, 8).filter(p => p && typeof p === 'object').map(p => ({
+      type:     'phidget',
+      serial:   p.serial != null && String(p.serial).trim() ? String(p.serial).trim().slice(0, 20) : null,
+      lanes:    Math.max(0, Math.min(16, parseInt(p.lanes, 10) || 0)),
+      entradas: obj(p.entradas),
+      salidas:  obj(p.salidas),
+      invertir: { corriente: !!obj(p.invertir).corriente, luces: !!obj(p.invertir).luces },
+    }));
+  }
+
   static async index(req, res) {
     const cfg   = Settings.getAll();
     const ports = await SettingsController._scanPorts();
@@ -361,6 +383,15 @@ class SettingsController {
       circuits = pcPort ? [{ type: 'pclc', port: pcPort, baud: pcBaud, lanes: pcLanes }] : [];
     }
 
+    // Placas Phidget21: una entrada de circuits_serial por placa, con su asignación de
+    // IO (la arma public/js/phidget-settings.js en un JSON oculto).
+    const phPlacas = req.body.phidget_config !== undefined
+      ? SettingsController._phidgetPlacas(req.body.phidget_config)
+      : SettingsController._phidgetPlacas(Settings.get('phidget_config', '[]'));
+    if (serial_mode === 'phidget') circuits = phPlacas;
+    const phRepetidas = serial_mode === 'phidget'
+      ? require('../services/PhidgetConnection').ioRepetidas(phPlacas) : [];
+
     Settings.setMany({
       serial_mode:          serial_mode || 'simulation',
       circuits_serial:      JSON.stringify(circuits),
@@ -376,7 +407,8 @@ class SettingsController {
       pclc_port:            pcPort,
       pclc_baud:            String(pcBaud),
       pclc_lanes:           String(pcLanes),
-      sim_lanes:            sim_lanes   || '6',
+      phidget_config:       JSON.stringify(phPlacas),
+      sim_lanes:           sim_lanes   || '6',
       sim_avg_ms:           sim_avg_ms  || '12000',
       training_circuit_id:  String(trainingCircuitId),
       debug_mode:           debugOn ? '1' : '0',
@@ -410,7 +442,8 @@ class SettingsController {
       if (!infolapOn && InfolapServer.isRunning)  InfolapServer.stop();
     } catch (e) { console.warn('[Settings] Infolap toggle failed:', e.message); }
 
-    if ((serial_mode === 'serial' || serial_mode === 'serial_agg' || serial_mode === 'bart' || serial_mode === 'tictac' || serial_mode === 'pclc') && circuits.length > 0) {
+    if ((serial_mode === 'serial' || serial_mode === 'serial_agg' || serial_mode === 'bart' || serial_mode === 'tictac' || serial_mode === 'pclc' || serial_mode === 'phidget') && circuits.length > 0) {
+      if (serial_mode === 'phidget') await require('../services/PhidgetIoTest').soltarTodas();
       await SerialService.closeAll();
       SerialService.init(); // re-reads frame gap + reconnects (DS-300 or BART)
     } else {
@@ -425,9 +458,11 @@ class SettingsController {
     // fuente/transporte (antes no había feedback → "parece que no aplica").
     let src;
     if (serial_mode === 'bart') {
+      // Con varios Master: todos los nombres en BLE; en TCP, la dirección del primero.
+      const primero = bartMasters[0] || { name: '—', host: '—', port: '—' };
       src = bartTransport === 'ble'
-        ? (req.t('settings.bart_ble_searching_bartname', { bartName: bartName }))
-        : (req.t('settings.bart_tcp_barthost_bartport', { bartHost: bartHost, bartPort: bartPort }));
+        ? (req.t('settings.bart_ble_searching_bartname', { bartName: bartMasters.map(m => m.name).join(', ') || primero.name }))
+        : (req.t('settings.bart_tcp_barthost_bartport', { bartHost: primero.host, bartPort: primero.port }));
     } else if (serial_mode === 'serial') {
       const labels = [...new Set(circuits.map(c => modelInfo(c.model).label))].join(' + ');
       src = req.t('settings.labels_v_circuit_v2', { labels: labels, v: circuits.length, v2: circuits.length === 1 ? '' : 's' });
@@ -435,12 +470,19 @@ class SettingsController {
       src = `TicTac (${ttTransport === 'usb' ? 'USB' : (ttPort || '—')})`;
     } else if (serial_mode === 'pclc') {
       src = pcPort ? `Arduino PC Lap Counter (${pcPort} @ ${pcBaud})` : req.t('settings.simulation');
+    } else if (serial_mode === 'phidget') {
+      src = phPlacas.length
+        ? `Phidget (${phPlacas.map(p => p.serial ? 'SN ' + p.serial : '?').join(', ')})`
+        : req.t('settings.simulation');
     } else if (serial_mode === 'serial_agg') {
       src = req.t('settings.ds_300_aggregator_aggboxes_box_v_v2_lanes', { aggBoxes: aggBoxes, v: aggBoxes === 1 ? '' : 'es', v2: aggBoxes * 8, v3: aggBoxes === 1 ? '' : 's' });
     } else {
       src = req.t('settings.simulation');
     }
     req.session.flash = { type: 'success', text: (req.t('settings.settings_applied_source')) + src };
+    if (phRepetidas.length) {
+      req.session.flash = { type: 'error', text: req.t('settings.phidget_io_repetidas', { lista: phRepetidas.map(r => r.io).join(', ') }) };
+    }
 
     res.redirect('/settings');
   }

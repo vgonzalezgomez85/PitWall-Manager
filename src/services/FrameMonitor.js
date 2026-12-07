@@ -73,6 +73,17 @@ function pclcFrame(bytes, opts = {}) {
   return { ...base, kind: 'ignored', badge: '·' };
 }
 
+// Placa Phidget: el report crudo no dice nada sin el estado anterior, así que la
+// conexión manda ya resueltos las entradas activas y los carriles que han cruzado.
+function phidgetFrame(bytes, opts = {}) {
+  const lanes = Array.isArray(opts.lanes) ? opts.lanes : [];
+  return {
+    hex: Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join(' '),
+    len: bytes.length, fields: [], unknown: [], label: opts.label || '',
+    lanes, kind: lanes.length ? 'crossing' : 'status', badge: lanes.length ? lanes.join(',') : 'IO',
+  };
+}
+
 function flush() {
   timer = null;
   if (!pending.length) return;
@@ -112,6 +123,7 @@ module.exports = {
       decoded = source === 'bart' ? dec.bart(bytes, opts)
               : source === 'tictac' ? dec.tictac(bytes, opts)
               : source === 'pclc' ? pclcFrame(bytes, opts)
+              : source === 'phidget' ? phidgetFrame(bytes, opts)
               : dec.ds(bytes, opts);
     } catch (err) {
       decoded = { kind: 'error', badge: '!', label: `Error al decodificar: ${err.message}`,

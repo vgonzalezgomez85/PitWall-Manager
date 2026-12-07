@@ -74,6 +74,35 @@ class DiagnosticsController {
     });
   }
 
+  // Prueba de entradas y salidas de las placas Phidget (montaje de la pista).
+  static phidgetIo(req, res) {
+    res.render('diagnostico/phidget-io', { lang: req.session?.lang || 'es', t: req.t });
+  }
+
+  static phidgetIoEstado(req, res) {
+    const ocupada = DiagnosticsController._sesionEnPista();
+    res.json({ ...require('../services/PhidgetIoTest').estado(), bloqueada: !!ocupada });
+  }
+
+  // Tocar una salida con una sesión en pista podría cortar la corriente a mitad de
+  // carrera: se rechaza. El entreno libre no cuenta (va de fondo).
+  static phidgetIoSalida(req, res) {
+    const ocupada = DiagnosticsController._sesionEnPista();
+    if (ocupada) {
+      return res.status(409).json({ error: `${ocupada}_running`, message: require('../services/GoOwnerService').blockerMessage(req.t, ocupada) });
+    }
+    const serie = String(req.body?.serial || '');
+    const n = parseInt(req.body?.n, 10);
+    const on = req.body?.on === true || req.body?.on === 'true' || req.body?.on === '1';
+    if (!serie || !(n >= 0)) return res.status(400).json({ error: 'bad_request' });
+    const ok = require('../services/PhidgetIoTest').salida(serie, n, on);
+    res.status(ok ? 200 : 404).json({ ok });
+  }
+
+  static _sesionEnPista() {
+    return require('../services/GoOwnerService').blockerFor('io_test');
+  }
+
   static clearBoundary(req, res) {
     TimingService.clearTandaBoundary();
     if (req.session) req.session.flash = { type: 'success', text: req.t('diagnostico.flash_limite') };

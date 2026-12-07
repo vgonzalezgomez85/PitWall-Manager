@@ -326,6 +326,7 @@ router.post('/races/:id/mangas/:mangaId/correct-time', SessionController.correct
 router.post('/races/:id/mangas/:mangaId/stop',         SessionController.stop);
 router.post('/races/:id/mangas/:mangaId/pause',        SessionController.pause);
 router.post('/races/:id/mangas/:mangaId/resume',       SessionController.resume);
+router.post('/races/:id/mangas/:mangaId/yellow',       SessionController.yellow);
 router.post('/races/:id/tandas/:tandaId/next-tanda',   SessionController.activateNextTanda);
 router.post('/races/:id/mangas/:mangaId/repeat',       SessionController.repeat);
 
@@ -524,6 +525,9 @@ router.get( '/results/:id',                       SessionController.publicResult
 
 router.get( '/diagnostico',                       DiagnosticsController.index);
 router.get( '/diagnostico/tramas',                DiagnosticsController.frames);
+router.get( '/diagnostico/phidget',               DiagnosticsController.phidgetIo);
+router.get( '/api/diagnostico/phidget',           DiagnosticsController.phidgetIoEstado);
+router.post('/api/diagnostico/phidget/salida',    DiagnosticsController.phidgetIoSalida);
 router.post('/diagnostico/clear-boundary',        DiagnosticsController.clearBoundary);
 router.post('/diagnostico/cancel-active',         DiagnosticsController.cancelActive);
 router.post('/diagnostico/clear-pending',         DiagnosticsController.clearPending);
@@ -533,6 +537,7 @@ router.post('/diagnostico/reconnect-serial',      DiagnosticsController.reconnec
 router.get( '/settings',           SettingsController.index);
 router.post('/settings',           SettingsController.save);
 router.get( '/api/settings/tictac-devices', SettingsController.tictacDevices);
+router.get( '/api/settings/phidget-devices', SettingsController.phidgetDevices);
 router.post('/settings/lane-colors', SettingsController.saveLaneColors);
 router.post('/settings/prefs',       SettingsController.savePrefs);
 router.post('/settings/remote-keys', SettingsController.saveRemoteKeys);
