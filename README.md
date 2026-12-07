@@ -134,6 +134,9 @@ Cronómetros que se conectan por USB/RS-232 a un puerto COM. Cada circuito tiene
 ### TicTac (interface TicTacSlot «Cuentavueltas»)
 Es un dispositivo USB HID, no un puerto COM: PitWall lo **detecta solo** (VID `0x04D8`, PID `0x0001`) con el módulo opcional `node-hid`, y se reengancha si se desenchufa. En macOS puede pedir el permiso de «Monitorización de entrada»; en Linux hace falta una regla `udev`. **PitWall dirige la carrera** con sus botones (GO, pausa, reanudación y stop, en mangas, entrenos y pole) y se lo manda al aparato (órdenes `C1`–`C4`, ver `TicTacSlot-cuentavueltas-protocolos.md` §2.5): el interface hace el semáforo, **da y corta la corriente de la pista** con su relé y da el fin por tiempo; PitWall arranca, pausa y cierra con sus tramas de evento, como con un DS. Si el aparato no contesta, PitWall sigue con su propio semáforo y cronómetro. Sin probar todavía con el aparato real (ni con interfaces del programa TicTac antiguo). La opción «Puerto serie» de esa fuente sirve para el emulador (`emulador-tictac`) o su puente `hid-bridge.js`.
 
+### Arduino (protocolo PC Lap Counter)
+Cualquier aparato que funcione con PC Lap Counter en modo «Arduino» (un Arduino del club, un convertidor USB de sensores, un puente DS sin caja), por un puerto COM: 9600 baudios por defecto, de 1 a 8 carriles. Sigue el protocolo Arduino de PC Lap Counter v1.06 (`[SFnn]`, `[SFnn$ms]`, `[SFnn?HH:MM:SS.mmm]`, botones `[BTnn]`). El aparato solo da los pasos por meta, así que **PitWall dirige la carrera**: semáforo de 3 s, pausa, reanudación, stop y fin por tiempo, en mangas, entrenos, pole y warm-up. Si el aparato tiene luces o relés, PitWall le manda el semáforo (`[SLln]`) y le abre y corta la corriente (`[PWnn]`); sus botones hacen lo mismo que los de la pantalla. El tiempo de vuelta es el del aparato si lo manda; si no, el que mide PitWall al recibir cada paso. Pit, stop & go, RFID y transpondedor se registran pero no se usan. Los mensajes se ven en Diagnóstico → Tramas con la etiqueta «Arduino». Probado solo con el emulador `scripts/pclc-emulador.ps1` (PowerShell), no con un aparato real.
+
 ### BART
 Cronómetro BLE/TCP (Slot.it/Policar vía puente). También lo dirige PitWall.
 
@@ -218,6 +221,11 @@ taskkill /PID <PID> /F         # Windows
 - Enchufarlo por USB y pulsar «Buscar puertos» en Ajustes → TicTac: debe salir «✓ TicTacSlot detectado por USB»
 - Si dice «Lectura USB no disponible», falta el módulo `node-hid` en esa instalación
 - En macOS, conceder el permiso de «Monitorización de entrada» a PitWall; en Linux, añadir la regla `udev`
+
+### El Arduino (PC Lap Counter) no manda vueltas
+- Comprobar en Ajustes → Fuente de datos → Arduino el puerto COM y la velocidad (9600 si no se ha cambiado en el aparato)
+- Cerrar PC Lap Counter u otro programa que tenga abierto ese puerto: solo uno puede leerlo
+- En Diagnóstico → Tramas deben verse sus mensajes con la etiqueta «Arduino»; si no llega nada, revisar el cable y el driver USB-Serial
 
 ### La app móvil no encuentra el servidor
 - Verificar que el móvil y el PC están en la misma red WiFi
