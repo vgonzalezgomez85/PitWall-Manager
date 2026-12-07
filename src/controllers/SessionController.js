@@ -402,7 +402,11 @@ class SessionController {
         const nextLanes = Manga.getLanes(next.id) || [];
         // Number resting entities in next manga (1..N) so we can show
         // "→ Descanso n/N" on each card.
-        const nextRest = nextLanes.filter(nl => nl.is_rest)
+        // Los que ya acabaron la carrera no entran en la rueda de descansos (live.ejs).
+        const keyOfLane = l => l.team_id ? `t${l.team_id}` : `d${l.driver_id}`;
+        const racingAfterNext = Manga.entityKeysRacingAfter(next.id);
+        const racingAfterCur  = Manga.entityKeysRacingAfter(manga.id);
+        const nextRest = nextLanes.filter(nl => nl.is_rest && racingAfterNext.has(keyOfLane(nl)))
           .sort((a, b) => (a.team_name || a.driver_name || '').localeCompare(b.team_name || b.driver_name || ''));
         const nextRestTotal = nextRest.length;
         const nextRestPosByKey = {};
@@ -411,7 +415,7 @@ class SessionController {
           nextRestPosByKey[key] = i + 1;
         });
         // Same alphabetical numbering for CURRENT rest entities (so cardId matches client)
-        const curRest = lanes.filter(l => l.is_rest)
+        const curRest = lanes.filter(l => l.is_rest && racingAfterCur.has(keyOfLane(l)))
           .sort((a, b) => (a.team_name || a.driver_name || '').localeCompare(b.team_name || b.driver_name || ''));
         const curRestPosByKey = {};
         curRest.forEach((cl, i) => {
@@ -427,7 +431,8 @@ class SessionController {
           );
           if (!match) return;
           const myKey  = l.team_id ? `t${l.team_id}` : `d${l.driver_id}`;
-          const cardId = l.is_rest ? `r${curRestPosByKey[myKey] || 0}` : String(l.lane);
+          if (l.is_rest && !curRestPosByKey[myKey]) return;   // ya acabó: tarjeta FINAL
+          const cardId = l.is_rest ? `r${curRestPosByKey[myKey]}` : String(l.lane);
           const value  = match.is_rest
             ? { rest: true, pos: nextRestPosByKey[myKey] || 0, total: nextRestTotal }
             : { lane: match.lane };
@@ -480,16 +485,7 @@ class SessionController {
     // queda ninguna manga por CORRER después de la manga actual. Funciona tanto
     // en vivo (mangas futuras 'pending') como revisando una carrera ya cerrada
     // (todas 'finished'): lo que importa es la posición, no el estado.
-    const racesAfterRows = db.prepare(`
-      SELECT DISTINCT CASE WHEN ml.team_id IS NOT NULL THEN 't'||ml.team_id ELSE 'd'||ml.driver_id END AS ekey
-      FROM manga_lanes ml
-      JOIN mangas m ON m.id = ml.manga_id
-      JOIN tandas t ON t.id = m.tanda_id
-      WHERE m.race_id = ? AND ml.is_rest = 0
-        AND (ml.team_id IS NOT NULL OR ml.driver_id IS NOT NULL)
-        AND ( t.number > ? OR (t.number = ? AND m.number > ?) )
-    `).all(race.id, tanda.number, tanda.number, manga.number);
-    const racesAfter = new Set(racesAfterRows.map(r => r.ekey));
+    const racesAfter = Manga.entityKeysRacingAfter(manga.id);
     allParticipants.forEach(p => {
       if (p.entity_id == null || typeof p.entity_id === 'string') { p.finished_race = false; return; }
       const k = `${p.entity_type === 'team' ? 't' : 'd'}${p.entity_id}`;

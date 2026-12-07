@@ -13,6 +13,12 @@ sección que toque: **Añadido** (nuevo), **Mejorado** (existente a mejor),
 
 ---
 
+## [1.71.1] — 2026-12-07
+
+### Corregido
+- **Al acabar la penúltima manga no salía el «→ carril 1»** de quien entraba a ese carril (p. ej. 4 carriles y 6 pilotos). El que ya había corrido todos sus carriles (FINAL) se contaba entre los que descansan y descolocaba la numeración de las tarjetas de descanso. Ahora el aviso y el «Descanso n/N» cuadran también en la última rotación.
+- **Con dos pantallas del directo, la segunda se ponía en la misma vista que la primera al arrancar la manga.** La vista (filas / tarjetas) y la clasificación al lado se guardan ahora por ventana, y al pasar a la manga siguiente se conservan `?view=` y `?side=`.
+
 ## [1.71.0] — 2026-12-06
 
 ### Añadido

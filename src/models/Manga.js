@@ -241,6 +241,28 @@ class Manga {
     `).get(tandaId);
   }
 
+  // Claves ('t<id>' / 'd<id>') de quien aún CORRE alguna manga después de
+  // `mangaId` (por posición, no por estado). Quien descansa y no está aquí ha
+  // acabado: su tarjeta es FINAL (f1..), no un descanso (r1..). Directo y
+  // avisos de «próximo carril» tienen que numerar igual o no casan.
+  static entityKeysRacingAfter(mangaId) {
+    const m = db.prepare(`
+      SELECT m.race_id, m.number, t.number AS tanda_number
+      FROM mangas m JOIN tandas t ON t.id = m.tanda_id WHERE m.id = ?
+    `).get(mangaId);
+    if (!m) return new Set();
+    const rows = db.prepare(`
+      SELECT DISTINCT CASE WHEN ml.team_id IS NOT NULL THEN 't'||ml.team_id ELSE 'd'||ml.driver_id END AS ekey
+      FROM manga_lanes ml
+      JOIN mangas mm ON mm.id = ml.manga_id
+      JOIN tandas t ON t.id = mm.tanda_id
+      WHERE mm.race_id = ? AND ml.is_rest = 0
+        AND (ml.team_id IS NOT NULL OR ml.driver_id IS NOT NULL)
+        AND ( t.number > ? OR (t.number = ? AND mm.number > ?) )
+    `).all(m.race_id, m.tanda_number, m.tanda_number, m.number);
+    return new Set(rows.map(r => r.ekey));
+  }
+
   // Total scheduled (non-rest) mangas per entity across an entire race
   static scheduledCountByRace(raceId) {
     return db.prepare(`

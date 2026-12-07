@@ -133,6 +133,19 @@ function formatRemaining(ms) {
 function _viewStorageKey() {
   return `pitwall.liveView.race-${RACE_DATA.raceId}`;
 }
+// Vista y clasificación acoplada son POR VENTANA: con dos pantallas (filas en
+// una, tarjetas en la otra) localStorage es compartido y, al recargar con el GO,
+// las dos cogían lo último que se eligió en cualquiera. sessionStorage es de
+// cada ventana y sobrevive a la recarga; localStorage queda como valor de
+// partida para ventanas nuevas.
+function _winPrefGet(key) {
+  try { const v = sessionStorage.getItem(key); if (v !== null) return v; } catch {}
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function _winPrefSet(key, v) {
+  try { sessionStorage.setItem(key, v); } catch {}
+  try { localStorage.setItem(key, v); } catch {}
+}
 function openViewPicker() {
   const ov = document.getElementById('viewPickerOverlay');
   if (!ov) return;
@@ -162,11 +175,9 @@ function selectView(mode, persist = true) {
   // recupera lo que el director tenía guardado.
   if (m === '4') _setSideStandings(false);
   else if (wasFixed) {
-    let on = false;
-    try { on = localStorage.getItem(_sideStorageKey()) === '1'; } catch {}
-    _setSideStandings(on);
+    _setSideStandings(_winPrefGet(_sideStorageKey()) === '1');
   }
-  if (persist) { try { localStorage.setItem(_viewStorageKey(), m); } catch {} }
+  if (persist) _winPrefSet(_viewStorageKey(), m);
   closeViewPicker();
   // El orden de las tarjetas cambia con la vista (clasificación ↔ carril) y la
   // tabla de la manga solo se pinta en la 4: repintar con la última clasificación.
@@ -208,7 +219,7 @@ function _refitSideStandings() {
 }
 function toggleSideStandings() {
   const on = !document.body.classList.contains('side-standings');
-  try { localStorage.setItem(_sideStorageKey(), on ? '1' : '0'); } catch {}
+  _winPrefSet(_sideStorageKey(), on ? '1' : '0');
   _setSideStandings(on);
 }
 function _initSideStandings() {
@@ -216,7 +227,7 @@ function _initSideStandings() {
   const q = new URLSearchParams(location.search).get('side');
   if (q === 'standings') on = true;
   else if (q === 'none') on = false;
-  else { try { on = localStorage.getItem(_sideStorageKey()) === '1'; } catch {} }
+  else on = _winPrefGet(_sideStorageKey()) === '1';
   if (document.body.classList.contains('view-fixed')) on = false;   // la 4 lleva su propia columna
   _setSideStandings(on);
   const sb = document.getElementById('liveSidebar');
@@ -410,8 +421,7 @@ function _initViewPicker() {
   const nonRest = (RACE_DATA.lanes || []).filter(l => !l.isRest).length;
   // ?view=1|2|3|4 fuerza la vista sin guardarla (enlaces directos/capturas).
   const qv = new URLSearchParams(location.search).get('view');
-  let saved = null;
-  try { saved = localStorage.getItem(_viewStorageKey()); } catch {}
+  const saved = _winPrefGet(_viewStorageKey());
   if (['1', '2', '3', '4'].includes(qv)) selectView(qv, false);
   else if (saved) selectView(saved);
   else if (nonRest > 8) selectView('3');  // default sensato para muchos carriles
@@ -2867,7 +2877,8 @@ function announce(text) {
   socket.on('manga:started', (data) => {
     if (RACE_DATA.isActive) return;
     if (data.mangaId && data.mangaId !== RACE_DATA.mangaId) {
-      semaphoreGo(() => { location.href = `/races/${RACE_DATA.raceId}/mangas/${data.mangaId}/live`; });
+      // Conservar ?view= / ?side= de esta ventana (pantalla de sala, segunda pantalla).
+      semaphoreGo(() => { location.href = `/races/${RACE_DATA.raceId}/mangas/${data.mangaId}/live${location.search}`; });
     } else {
       semaphoreGo(() => location.reload());
     }
