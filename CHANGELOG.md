@@ -13,6 +13,11 @@ sección que toque: **Añadido** (nuevo), **Mejorado** (existente a mejor),
 
 ---
 
+## [1.72.2] — 2026-12-09
+
+### Corregido
+- **Mac: la cámara no se activaba** para escanear los QR en Control de pilotos. A la app le faltaba el permiso de cámara de macOS y el sistema la bloqueaba sin preguntar. Ahora, la primera vez, macOS pide permiso para usarla.
+
 ## [1.72.1] — 2026-12-09
 
 ### Corregido
