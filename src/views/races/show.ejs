@@ -110,6 +110,9 @@ function stepState(idx) {
         <a href="/lap/<%= race.id %>/pins" class="rs-btn rs-btn--ghost">
           <span>🔑</span> <%= t('show.pines_lap') %>
         </a>
+        <a href="/races/<%= race.id %>/qr-export" target="_blank" class="rs-btn rs-btn--ghost">
+          <span>🔳</span> <%= t('show.qr_pilotos') %>
+        </a>
       <% } %>
       <% if (typeof verificationsCount !== 'undefined' && verificationsCount > 0) { %>
         <a href="/races/<%= race.id %>/verificaciones" class="rs-btn rs-btn--ghost">

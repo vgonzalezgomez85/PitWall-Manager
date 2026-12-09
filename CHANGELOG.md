@@ -13,6 +13,11 @@ sección que toque: **Añadido** (nuevo), **Mejorado** (existente a mejor),
 
 ---
 
+## [1.73.0] — 2026-12-09
+
+### Añadido
+- **QR de los pilotos de una carrera**: en la ficha de una carrera por equipos, el botón **«QR de los pilotos»** abre la hoja para imprimir solo los QR de esa carrera, agrupados por equipo y con el nombre de la carrera arriba. Salen los pilotos inscritos en la carrera o, si todavía no tiene tandas, los del equipo en el catálogo. Un piloto sin ficha en el catálogo sale marcado y sin QR. Hasta ahora solo se podían sacar los QR de todo el catálogo.
+
 ## [1.72.2] — 2026-12-09
 
 ### Corregido

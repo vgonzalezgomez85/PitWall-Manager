@@ -373,6 +373,7 @@ router.get( '/races/:id/events.json',                 RaceEventController.json);
 // ── QR shifts control ─────────────────────────────────────────────────────
 router.get('/control/shifts',     ControlController.live);
 router.get('/races/:id/shifts',   ControlController.raceHistory);
+router.get('/races/:id/qr-export', TeamCatalogController.qrByRace);
 // Informe final de turnos: pantalla, HTML autónomo (reclamaciones) y Excel.
 // Las dos exportaciones van ANTES de nada que pueda tragarse la extensión.
 router.get('/races/:id/shifts/report',      ControlController.shiftsReport);

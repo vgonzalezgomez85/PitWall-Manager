@@ -3,10 +3,11 @@
 <head>
   <meta charset="UTF-8">
 <%- include('../partials/i18n-client') %>
-  <title><%= t('qr.titulo_por_equipo') %></title>
+  <title><%= heading ? heading + ' — ' : '' %><%= t('qr.titulo_por_equipo') %></title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: Arial, sans-serif; background: #fff; padding: 1cm; }
+    .race-h { font-size: 1.3rem; color: #222; margin-bottom: 1rem; }
     .team-block { margin-bottom: 1.5rem; page-break-inside: avoid; }
     .team-h {
       display: flex; align-items: center; gap: .5rem;
@@ -52,6 +53,7 @@
 
   <%- include('../partials/club-brand') %>
   <% const _club = typeof clubBrand === 'function' ? clubBrand() : null; const _clubLogo = _club && _club.logoUrl; %>
+  <% if (heading) { %><h1 class="race-h"><%= heading %></h1><% } %>
 
   <% if (groups.length === 0) { %>
     <p style="color:#888"><%= t('qr-by-team.no_hay_equipos') %></p>

@@ -404,28 +404,69 @@ class TeamCatalogController {
   // (driver_id) tienen QR; los escritos a mano sin enlazar salen marcados.
   static async qrByTeam(req, res, next) {
     try {
-      const QRCode = require('qrcode');
-      const DriverProfileController = require('./DriverProfileController');
       const teams = TeamCatalog.findAll();
 
       const groups = await Promise.all(teams.map(async team => {
-        const items = await Promise.all(team.members.map(async m => {
-          const profile = m.driver_id ? DriverProfile.findById(m.driver_id) : null;
-          if (!profile) return { name: m.name, category: null, qrDataUrl: null, qr_code: null };
-
-          DriverProfileController._ensureQR(db, profile);
-          let qrDataUrl = null;
-          try {
-            if (profile.qr_code) qrDataUrl = await QRCode.toDataURL(profile.qr_code, { width: 200, margin: 2 });
-          } catch (e) {
-            console.error('[qrByTeam] error generando QR para piloto', profile.id, e.message);
-          }
-          return { name: profile.name, category: profile.category, qrDataUrl, qr_code: profile.qr_code };
-        }));
+        const items = await Promise.all(team.members.map(m => TeamCatalogController._qrItem(m)));
         return { team, items };
       }));
 
-      res.render('teams/qr-by-team', { t: req.t, groups });
+      res.render('teams/qr-by-team', { t: req.t, groups, heading: null });
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  // Tarjeta de QR de un miembro del catálogo. Sin perfil enlazado (driver_id)
+  // no hay QR: la hoja lo marca para que se enlace antes de imprimir.
+  static async _qrItem(member, name = member && member.name) {
+    const QRCode = require('qrcode');
+    const DriverProfileController = require('./DriverProfileController');
+    const profile = member && member.driver_id ? DriverProfile.findById(member.driver_id) : null;
+    if (!profile) return { name, category: null, qrDataUrl: null, qr_code: null };
+
+    DriverProfileController._ensureQR(db, profile);
+    let qrDataUrl = null;
+    try {
+      if (profile.qr_code) qrDataUrl = await QRCode.toDataURL(profile.qr_code, { width: 200, margin: 2 });
+    } catch (e) {
+      console.error('[qr] error generando QR para piloto', profile.id, e.message);
+    }
+    return { name: profile.name, category: profile.category, qrDataUrl, qr_code: profile.qr_code };
+  }
+
+  // GET /races/:id/qr-export — los QR de los pilotos de UNA carrera, por equipo
+  // y en orden de inscripción. Los pilotos son los de la carrera si ya hay
+  // tandas (tabla drivers); si no, los del equipo del catálogo. Equipo y piloto
+  // se enlazan con el catálogo por nombre exacto, como el escáner de turnos
+  // (DriverShift._JOIN_PERFIL): así el QR impreso es el que el escáner reconoce.
+  static async qrByRace(req, res, next) {
+    try {
+      const Race = require('../models/Race');
+      const race = Race.findById(req.params.id);
+      if (!race) return res.status(404).render('error', { t: req.t, code: 404, message: req.t('errors.race_not_found') });
+
+      const catalogo = new Map(TeamCatalog.findAll().map(c => [c.name, c]));
+      const teams   = db.prepare('SELECT id, name, categoria FROM teams WHERE race_id = ? ORDER BY id').all(race.id);
+      const drivers = db.prepare('SELECT team_id, name FROM drivers WHERE race_id = ? AND team_id IS NOT NULL ORDER BY id').all(race.id);
+
+      // Un equipo puede estar inscrito varias veces (una fila por tanda): sale una vez.
+      const porNombre = new Map();
+      for (const tm of teams) {
+        if (!porNombre.has(tm.name)) porNombre.set(tm.name, { team: tm, ids: new Set() });
+        porNombre.get(tm.name).ids.add(tm.id);
+      }
+
+      const groups = await Promise.all([...porNombre.values()].map(async ({ team, ids }) => {
+        const cat = catalogo.get(team.name) || null;
+        let nombres = [...new Set(drivers.filter(d => ids.has(d.team_id)).map(d => d.name))];
+        if (!nombres.length && cat) nombres = cat.members.map(m => m.name);
+        const items = await Promise.all(nombres.map(name =>
+          TeamCatalogController._qrItem(cat && cat.members.find(m => m.name === name), name)));
+        return { team: { name: team.name, categoria: team.categoria || (cat && cat.categoria) || null }, items };
+      }));
+
+      res.render('teams/qr-by-team', { t: req.t, groups, heading: race.name });
     } catch (err) {
       next(err);
     }
