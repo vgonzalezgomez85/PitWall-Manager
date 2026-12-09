@@ -13,6 +13,11 @@ sección que toque: **Añadido** (nuevo), **Mejorado** (existente a mejor),
 
 ---
 
+## [1.72.1] — 2026-12-09
+
+### Corregido
+- **Control de pilotos** daba error 500 al entrar cuando la carrera tiene **tiempo mínimo por piloto**: al pintar la marca del mínimo en la barra de cada piloto se rompía la página. Ahora se ve con normalidad.
+
 ## [1.72.0] — 2026-12-07
 
 ### Añadido

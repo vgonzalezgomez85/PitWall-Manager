@@ -375,12 +375,12 @@ const teamNameByLane = {};
         <% } else { %>
           <div class="sc-summary" id="scPilotsPages">
             <% summary.forEach(r => {
-              const t    = r.total_ms;
+              const totalMs = r.total_ms;
               const runs = r.runs_count || 0;
-              const c = shiftCompliance({ totalMs: t, runs }, { minMs, maxMs, maxRuns, final: false });
+              const c = shiftCompliance({ totalMs, runs }, { minMs, maxMs, maxRuns, final: false });
               const badge   = shiftBadge(c.status);
               const runsCls = c.overRuns ? 'is-over' : (c.nearRuns ? 'is-near' : '');
-              const pct = maxMs > 0 ? Math.min(100, Math.round(t / maxMs * 100)) : 0;
+              const pct = maxMs > 0 ? Math.min(100, Math.round(totalMs / maxMs * 100)) : 0;
               const minPct = maxMs > 0 && minMs > 0 ? Math.min(100, Math.round(minMs / maxMs * 100)) : 0;
             %>
               <div class="sc-pilot-row" data-profile-name="<%= r.profile_name %>">
@@ -402,8 +402,8 @@ const teamNameByLane = {};
                   <span class="sc-pilot-row__runs-n"><%= runs %><% if (maxRuns > 0) { %><span class="sc-pilot-row__runs-max">/<%= maxRuns %></span><% } %></span>
                   <span class="sc-pilot-row__runs-l"><%= c.overRuns ? (t('shifts-live.pasado_2')) : (t('shifts-live.turnos')) %></span>
                 </div>
-                <div class="sc-pilot-row__total" data-total-ms="<%= t %>">
-                  <%= fmtTime(t) %>
+                <div class="sc-pilot-row__total" data-total-ms="<%= totalMs %>">
+                  <%= fmtTime(totalMs) %>
                   <% if (maxMs > 0) { %><span style="color:var(--vt-mute)"> / <%= fmtTime(maxMs) %></span><% } %>
                 </div>
                 <div class="sc-pilot-row__status">
