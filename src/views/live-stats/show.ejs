@@ -239,6 +239,14 @@
     <p class="ls-proj-hint"><%= t('livestats.dispersion_hint') %></p>
     <div class="ls-bar__controls" style="margin-bottom:.6rem">
       <select id="lsScatterEntity" class="ls-select" data-help="<%= t('client.help.disp_entidad') %>"></select>
+      <span class="lsc-rivals">
+        <span class="lsc-rivals__label" data-help="<%= t('client.help.disp_rivales') %>"><%= t('results.dispersion_comparar') %></span>
+        <select id="lsScatterRival1" class="ls-select" aria-label="<%= t('results.dispersion_comparar') %> 1"></select>
+        <select id="lsScatterRival2" class="ls-select" aria-label="<%= t('results.dispersion_comparar') %> 2"></select>
+        <select id="lsScatterRival3" class="ls-select" aria-label="<%= t('results.dispersion_comparar') %> 3"></select>
+      </span>
+      <select id="lsScatterLane" class="ls-select" data-help="<%= t('client.help.disp_carril') %>" aria-label="<%= t('results.dispersion_carril') %>"></select>
+      <label class="ls-toggle" id="lsScatterPassesBox" data-help="<%= t('client.help.disp_pases') %>"><input type="checkbox" id="lsScatterPasses"> <%= t('results.dispersion_pases') %></label>
       <label class="ls-toggle" data-help="<%= t('client.help.disp_salidas') %>"><input type="checkbox" id="lsScatterOutliers"> <%= t('results.dispersion_con_salidas') %></label>
     </div>
     <div class="ls-gap-chart-wrap"><canvas id="lsScatterChart"></canvas></div>
@@ -968,6 +976,8 @@
   const gapGrid = PWGap.grid({ table: $('lsGapGridTable'), chipsBox: $('lsGapGridEntities'), modeSel: $('lsGapGridMode') });
   const lsScatter = PWLaneScatter.mount({
     canvas: $('lsScatterChart'), entitySel: $('lsScatterEntity'), outliersChk: $('lsScatterOutliers'),
+    rivalSels: [$('lsScatterRival1'), $('lsScatterRival2'), $('lsScatterRival3')],
+    laneSel: $('lsScatterLane'), passesChk: $('lsScatterPasses'), passesBox: $('lsScatterPassesBox'),
     info: $('lsScatterInfo'), summary: $('lsScatterSummary'),
     laneColors: <%- JSON.stringify(typeof laneColors !== 'undefined' ? laneColors : []) %>,
   });

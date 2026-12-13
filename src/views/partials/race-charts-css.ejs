@@ -24,5 +24,20 @@
   .lsc-summary { display: flex; flex-wrap: wrap; gap: .4rem .8rem; margin: .6rem 0 .2rem; }
   .lsc-chip { display: inline-flex; align-items: center; gap: .4rem; color: #c9d1d9; font-size: .82rem; font-variant-numeric: tabular-nums; }
   .lsc-chip b { color: #e6edf3; font-family: 'Share Tech Mono', monospace; }
-  .lsc-chip__dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .lsc-chip__dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
+  .lsc-chips { display: flex; flex-wrap: wrap; gap: .4rem .8rem; }
+  .lsc-rivals { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+  .lsc-rivals__label { color: #8b949e; font-size: .82rem; }
+  .lsc-rivals select:disabled { opacity: .45; }
+  .lsc-table-wrap { overflow-x: auto; width: 100%; }
+  .lsc-table { border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; color: #c9d1d9; }
+  .lsc-table th, .lsc-table td { padding: .35rem .7rem; border-bottom: 1px solid #21262d; text-align: right; white-space: nowrap; }
+  .lsc-table thead th { color: #8b949e; font-weight: 600; }
+  .lsc-table tbody th { text-align: left; font-weight: 600; color: #e6edf3; }
+  .lsc-table tbody th .lsc-chip__dot { margin-right: .45rem; vertical-align: middle; }
+  .lsc-table td b { color: #e6edf3; font-family: 'Share Tech Mono', monospace; }
+  .lsc-table td small { display: block; color: #6e7681; font-size: .72rem; }
+  .lsc-delta { font-family: 'Share Tech Mono', monospace; font-size: .78rem; }
+  .lsc-delta.is-slower { color: #ff7b72; }
+  .lsc-delta.is-faster { color: #3fb950; }
 </style>

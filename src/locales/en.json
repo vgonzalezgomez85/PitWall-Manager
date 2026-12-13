@@ -1039,7 +1039,11 @@
       "vuelta": "lap {{n}}",
       "tiempo_de_vuelta_s": "Lap time (s)",
       "muestra": "a sample is drawn (too many to draw them all)",
-      "carril_corto": "L{{n}}"
+      "carril_corto": "L{{n}}",
+      "sin_rival": "—",
+      "todos_carriles": "All lanes",
+      "pase": "Pass {{n}}",
+      "pase_corto": "P{{n}}"
     },
     "help": {
       "tab_manga": "Data for the heat in progress (or the one you pick above).",
@@ -1087,7 +1091,7 @@
       "gap_rango": "Limits the chart to that range of heats.",
       "gap_modo": "To the leader: laps behind whoever has the most. To the car ahead: laps behind the one just in front.",
       "gap_chips": "Pick 2 to 4 to see the gap between them only.",
-      "disp_entidad": "Highlights the laps of one team or driver and greys out the rest.",
+      "disp_entidad": "Highlights the laps of a team or driver and greys out the rest. With one picked you can compare it with up to 3 rivals.",
       "disp_salidas": "Adds laps with an off (▲) and pit stop (◆); the axis widens to fit them.",
       "mediana": "Median: half of the clean laps are faster than this time and the other half slower.",
       "r_tab_matrix": "Final standings and, for each lane, fastest lap, average, consistency, offs and pit stops.",
@@ -1127,7 +1131,11 @@
       "r_dp_volante": "Total time driving.",
       "r_dp_mangas": "Heats driven.",
       "r_dp_vueltas": "Laps done by this driver.",
-      "r_salidas_vueltas": "Laps with an off."
+      "r_salidas_vueltas": "Laps with an off.",
+      "disp_rivales": "Pick a team or driver first; here you add up to 3 rivals. Each one gets its own colour and band within every lane, and the table below shows their median and the gap to the first one.",
+      "disp_carril": "Shows a single lane, to see it bigger or compare passes.",
+      "disp_pases": "Splits each lane into its passes: the 1st time it is run, the 2nd… Shows whether the lane or the car got better or worse over the race.",
+      "disp_delta": "Median gap to the first team or driver picked: + is slower, − is faster."
     }
   },
   "common": {
@@ -2114,10 +2122,13 @@
     "dispersion_tab": "Lap scatter by lane",
     "dispersion_participante": "Team / driver",
     "dispersion_con_salidas": "Include offs and pit stops",
-    "dispersion_hint": "Each dot is a lap; the white bar is the median of the lane's clean laps. Pick a team or driver to see only theirs against the rest. ▲ off · ◆ pit stop.",
+    "dispersion_hint": "Each dot is a lap; the white bar is the median of the clean laps. Pick a team or driver (and up to 3 rivals) to see only theirs against the rest, one lane to see it alone, and «Passes separately» to see each time it was run. ▲ off · ◆ pit stop.",
     "gap_modo": "Gap",
     "gap_modo_lider": "To the leader",
-    "gap_modo_delante": "To the car ahead"
+    "gap_modo_delante": "To the car ahead",
+    "dispersion_comparar": "Compare with",
+    "dispersion_carril": "Lane",
+    "dispersion_pases": "Passes separately"
   },
   "results-index": {
     "buscar_carrera_equipo_o_piloto": "Search race, team or driver…",

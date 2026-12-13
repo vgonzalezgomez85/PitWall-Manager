@@ -1039,7 +1039,11 @@
       "vuelta": "vuelta {{n}}",
       "tiempo_de_vuelta_s": "Tiempo de vuelta (s)",
       "muestra": "se pinta una muestra (son demasiadas para pintarlas todas)",
-      "carril_corto": "C{{n}}"
+      "carril_corto": "C{{n}}",
+      "sin_rival": "—",
+      "todos_carriles": "Todos los carriles",
+      "pase": "Pase {{n}}",
+      "pase_corto": "P{{n}}"
     },
     "help": {
       "tab_manga": "Datos de la manga en curso (o de la que elijas arriba).",
@@ -1087,7 +1091,7 @@
       "gap_rango": "Limita la gráfica a ese tramo de mangas.",
       "gap_modo": "Al líder: vueltas tras el que más lleva. Al de delante: vueltas tras el que va justo por delante.",
       "gap_chips": "Elige de 2 a 4 para ver el gap solo entre ellos.",
-      "disp_entidad": "Resalta las vueltas de un equipo o piloto y deja el resto en gris.",
+      "disp_entidad": "Resalta las vueltas de un equipo o piloto y deja el resto en gris. Con uno elegido puedes compararlo con hasta 3 rivales.",
       "disp_salidas": "Añade las vueltas con salida (▲) y pit-stop (◆); el eje se amplía para que quepan.",
       "mediana": "Mediana: la mitad de las vueltas limpias son más rápidas que este tiempo y la otra mitad, más lentas.",
       "r_tab_matrix": "Clasificación final y, en cada carril, vuelta rápida, media, consistencia, salidas y pits.",
@@ -1127,7 +1131,11 @@
       "r_dp_volante": "Tiempo total conduciendo.",
       "r_dp_mangas": "Mangas en las que condujo.",
       "r_dp_vueltas": "Vueltas dadas por este piloto.",
-      "r_salidas_vueltas": "Vueltas con salida de pista."
+      "r_salidas_vueltas": "Vueltas con salida de pista.",
+      "disp_rivales": "Elige primero un equipo o piloto; aquí añades hasta 3 rivales. Cada uno sale en su color y en su franja dentro de cada carril, y la tabla de abajo da su mediana y la diferencia con el primero.",
+      "disp_carril": "Muestra solo un carril, para verlo más grande o comparar pases.",
+      "disp_pases": "Separa cada carril en sus pases: la 1.ª vez que se corre en él, la 2.ª… Sirve para ver si el carril o el coche fueron a mejor o a peor a lo largo de la carrera.",
+      "disp_delta": "Diferencia de mediana con el primer equipo o piloto elegido: + es más lento, − más rápido."
     }
   },
   "common": {
@@ -2114,10 +2122,13 @@
     "dispersion_tab": "Dispersión por carril",
     "dispersion_participante": "Equipo / piloto",
     "dispersion_con_salidas": "Con salidas y pit-stops",
-    "dispersion_hint": "Cada punto es una vuelta; la raya blanca es la mediana de las vueltas limpias del carril. Elige un equipo o piloto para ver solo las suyas frente al resto. ▲ salida · ◆ pit-stop.",
+    "dispersion_hint": "Cada punto es una vuelta; la raya blanca es la mediana de las vueltas limpias. Elige un equipo o piloto (y hasta 3 rivales) para ver solo las suyas frente al resto, un carril para verlo solo y «Pases por separado» para ver cada vez que se corrió en él. ▲ salida · ◆ pit-stop.",
     "gap_modo": "Gap",
     "gap_modo_lider": "Al líder",
-    "gap_modo_delante": "Al de delante"
+    "gap_modo_delante": "Al de delante",
+    "dispersion_comparar": "Comparar con",
+    "dispersion_carril": "Carril",
+    "dispersion_pases": "Pases por separado"
   },
   "results-index": {
     "buscar_carrera_equipo_o_piloto": "Cerca gara, team o pilota…",

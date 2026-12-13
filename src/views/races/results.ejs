@@ -1149,10 +1149,27 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
           <select id="scatterEntity" class="prog-select"></select>
         </div>
         <div class="prog-control">
+          <label><span data-help="<%= t('client.help.disp_rivales') %>"><%= t('results.dispersion_comparar') %></span></label>
+          <div class="lsc-rivals">
+            <select id="scatterRival1" class="prog-select" aria-label="<%= t('results.dispersion_comparar') %> 1"></select>
+            <select id="scatterRival2" class="prog-select" aria-label="<%= t('results.dispersion_comparar') %> 2"></select>
+            <select id="scatterRival3" class="prog-select" aria-label="<%= t('results.dispersion_comparar') %> 3"></select>
+          </div>
+        </div>
+        <div class="prog-control">
+          <label for="scatterLane"><span data-help="<%= t('client.help.disp_carril') %>"><%= t('results.dispersion_carril') %></span></label>
+          <select id="scatterLane" class="prog-select"></select>
+        </div>
+        <div class="prog-control">
           <label>&nbsp;</label>
-          <label style="cursor:pointer; user-select:none; color:#8b949e; font-size:.85rem" data-help="<%= t('client.help.disp_salidas') %>">
-            <input type="checkbox" id="scatterOutliers"> <%= t('results.dispersion_con_salidas') %>
-          </label>
+          <div style="display:flex; gap:1rem; flex-wrap:wrap">
+            <label id="scatterPassesBox" style="cursor:pointer; user-select:none; color:#8b949e; font-size:.85rem" data-help="<%= t('client.help.disp_pases') %>">
+              <input type="checkbox" id="scatterPasses"> <%= t('results.dispersion_pases') %>
+            </label>
+            <label style="cursor:pointer; user-select:none; color:#8b949e; font-size:.85rem" data-help="<%= t('client.help.disp_salidas') %>">
+              <input type="checkbox" id="scatterOutliers"> <%= t('results.dispersion_con_salidas') %>
+            </label>
+          </div>
         </div>
       </div>
       <div class="prog-chart-wrap" style="height: 560px;">
@@ -1829,6 +1846,10 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
       canvas:      document.getElementById('scatterChart'),
       entitySel:   document.getElementById('scatterEntity'),
       outliersChk: document.getElementById('scatterOutliers'),
+      rivalSels:   ['scatterRival1', 'scatterRival2', 'scatterRival3'].map(id => document.getElementById(id)),
+      laneSel:     document.getElementById('scatterLane'),
+      passesChk:   document.getElementById('scatterPasses'),
+      passesBox:   document.getElementById('scatterPassesBox'),
       info:        document.getElementById('scatterInfo'),
       summary:     document.getElementById('scatterSummary'),
       laneColors:  <%- JSON.stringify(LANE_COLORS || []) %>,

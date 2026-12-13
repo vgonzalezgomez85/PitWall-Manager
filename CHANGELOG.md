@@ -13,6 +13,15 @@ sección que toque: **Añadido** (nuevo), **Mejorado** (existente a mejor),
 
 ---
 
+## [1.75.0] — 2026-12-13
+
+### Mejorado
+- **Dispersión por carril: comparar con rivales, elegir carril y ver los pases por separado** (en Resultados y en las estadísticas en vivo).
+  - **Comparar con**: con un equipo o piloto elegido, añade hasta 3 rivales. Cada uno sale en su color y en su franja dentro de cada carril, con su mediana, y el resto queda en gris de fondo. Debajo, una tabla con la mediana de cada uno por carril, sus vueltas y la diferencia con el primero.
+  - **Carril**: todos o uno solo, para verlo más grande.
+  - **Pases por separado**: si en la carrera se repite carril (una resistencia con varias vueltas de rotación), cada carril se parte en su 1.er pase, 2.º… La tabla dice en qué manga fue cada uno. Así se ve si el carril o el coche fueron a mejor o a peor a lo largo de la carrera.
+  - Las medianas se calculan con todas las vueltas aunque en las carreras muy largas se pinte una muestra.
+
 ## [1.74.0] — 2026-12-13
 
 ### Añadido
