@@ -29,7 +29,7 @@
           <option value="<%= e.entity_type %>_<%= e.entity_id %>"><%= e.entity_name %><%= e.categoria ? ' - ' + e.categoria : '' %></option>
         <% }) %>
       </select>
-      <label class="ls-toggle" title="<%= t('livestats.toggle_title') %>">
+      <label class="ls-toggle" data-help="<%= t('client.help.con_salidas') %>">
         <input type="checkbox" id="lsIncludeOutliers"> <%= t('show.con_salidas') %>
       </label>
     </div>
@@ -43,9 +43,11 @@
 
   <!-- ── Pestañas: qué bloque de datos mostrar ──────────────────────────── -->
   <div class="ls-tabs" id="lsTabs">
-    <button type="button" class="ls-tab is-active" data-lstab="manga">📊 <%= t('show.manga_actual') %></button>
-    <button type="button" class="ls-tab" data-lstab="proj">🏁 <%= t('show.clasificacion_proyectada') %></button>
-    <button type="button" class="ls-tab" data-lstab="carril">🛣️ <%= t('show.comparativa_por_carril') %></button>
+    <button type="button" class="ls-tab is-active" data-lstab="manga" data-help="<%= t('client.help.tab_manga') %>">📊 <%= t('show.manga_actual') %></button>
+    <button type="button" class="ls-tab" data-lstab="proj" data-help="<%= t('client.help.tab_proj') %>">🏁 <%= t('show.clasificacion_proyectada') %></button>
+    <button type="button" class="ls-tab" data-lstab="carril" data-help="<%= t('client.help.tab_carril') %>">🛣️ <%= t('show.comparativa_por_carril') %></button>
+    <button type="button" class="ls-tab" data-lstab="gap" data-help="<%= t('client.help.tab_gap') %>">📉 <%= t('livestats.tab_gap') %></button>
+    <button type="button" class="ls-tab" data-lstab="disp" data-help="<%= t('client.help.tab_disp') %>">🎯 <%= t('livestats.tab_dispersion') %></button>
   </div>
 
   <!-- ── Panel del piloto (modo B) ──────────────────────────────────────── -->
@@ -53,32 +55,32 @@
     <h2 class="ls-section__title">🏁 <span id="lsMeName">—</span></h2>
     <div class="ls-grid ls-grid--4">
       <div class="ls-card">
-        <div class="ls-card__label"><%= t('livestats.posicion') %></div>
+        <div class="ls-card__label" data-help="<%= t('client.help.posicion') %>"><%= t('livestats.posicion') %></div>
         <div class="ls-card__big" id="lsMePos">—</div>
       </div>
       <div class="ls-card">
-        <div class="ls-card__label" id="lsMeLapsLabel"><%= t('show.vueltas_manga') %></div>
+        <div class="ls-card__label" id="lsMeLapsLabel" data-help="<%= t('client.help.vueltas_manga') %>"><%= t('show.vueltas_manga') %></div>
         <div class="ls-card__big" id="lsMeLaps">—</div>
       </div>
       <div class="ls-card">
-        <div class="ls-card__label"><%= t('client.common.mejor') %></div>
+        <div class="ls-card__label" data-help="<%= t('client.help.mejor') %>"><%= t('client.common.mejor') %></div>
         <div class="ls-card__big" id="lsMeBest">—</div>
       </div>
       <div class="ls-card">
-        <div class="ls-card__label"><%= t('client.common.media') %></div>
+        <div class="ls-card__label" data-help="<%= t('client.help.media') %>"><%= t('client.common.media') %></div>
         <div class="ls-card__big" id="lsMeAvg">—</div>
       </div>
       <div class="ls-card">
-        <div class="ls-card__label"><%= t('livestats.delta_consistencia') %></div>
+        <div class="ls-card__label" data-help="<%= t('client.help.delta') %>"><%= t('livestats.delta_consistencia') %></div>
         <div class="ls-card__big" id="lsMeDelta">—</div>
         <div class="ls-card__hint" id="lsMeDeltaHint">avg - best</div>
       </div>
       <div class="ls-card">
-        <div class="ls-card__label"><%= t('livestats.salidas_pits') %></div>
+        <div class="ls-card__label" data-help="<%= t('client.help.salidas_pits') %>"><%= t('livestats.salidas_pits') %></div>
         <div class="ls-card__big" id="lsMeExits">—</div>
       </div>
       <div class="ls-card">
-        <div class="ls-card__label"><%= t('livestats.consistencia') %></div>
+        <div class="ls-card__label" data-help="<%= t('client.help.consistencia') %>"><%= t('livestats.consistencia') %></div>
         <div class="ls-card__big ls-cons__pct" id="lsMeConsistency">—</div>
         <div class="ls-cons__level" id="lsMeConsLevel" hidden>
           <span class="ls-cons__dot"></span><span class="ls-cons__txt">—</span>
@@ -87,12 +89,12 @@
         <div class="ls-card__hint"><%= t('show.variacion_vuelta_a_vuelta') %></div>
       </div>
       <div class="ls-card ls-card--wide" id="lsMeLostCard">
-        <div class="ls-card__label"><%= t('livestats.tiempo_perdido') %></div>
+        <div class="ls-card__label" data-help="<%= t('client.help.perdido') %>"><%= t('livestats.tiempo_perdido') %></div>
         <div class="ls-card__big" id="lsMeLost">—</div>
         <div class="ls-card__hint" id="lsMeLostEquiv"><%= t('livestats.aprox_vacio') %></div>
       </div>
       <div class="ls-card ls-card--wide" id="lsMeSectorsCard">
-        <div class="ls-card__label"><%= t('livestats.tramos') %></div>
+        <div class="ls-card__label" data-help="<%= t('client.help.tramos') %>"><%= t('livestats.tramos') %></div>
         <div class="ls-sectors" id="lsMeSectors">—</div>
       </div>
     </div>
@@ -115,9 +117,9 @@
         <table class="ls-cmp2" id="lsCmpTable"></table>
       </div>
       <div class="ls-cmp-chart-modes" id="lsCmpModes">
-        <button type="button" class="ls-cmode is-active" data-cmode="pace"><%= t('show.tiempo_por_vuelta') %></button>
-        <button type="button" class="ls-cmode" data-cmode="gap"><%= t('show.sobre_la_media') %></button>
-        <button type="button" class="ls-cmode" data-cmode="gaplaps"><%= t('show.gap_de_vueltas') %></button>
+        <button type="button" class="ls-cmode is-active" data-cmode="pace" data-help="<%= t('client.help.modo_pace') %>"><%= t('show.tiempo_por_vuelta') %></button>
+        <button type="button" class="ls-cmode" data-cmode="gap" data-help="<%= t('client.help.modo_gap') %>"><%= t('show.sobre_la_media') %></button>
+        <button type="button" class="ls-cmode" data-cmode="gaplaps" data-help="<%= t('client.help.modo_gaplaps') %>"><%= t('show.gap_de_vueltas') %></button>
       </div>
       <div class="ls-cmp-chart-wrap"><canvas id="lsCmpChart"></canvas></div>
       <div class="ls-cmp__verdicts" id="lsCmpVerdicts"></div>
@@ -134,14 +136,14 @@
           <tr>
             <th>#</th>
             <th><%= t('common.participante') %></th>
-            <th title="<%= t('show.vueltas_proyectadas_al_final') %>"><%= t('common.v_proy') %></th>
-            <th><%= t('client.common.total') %></th>
-            <th title="<%= t('common.vueltas_proyectadas_respecto_al_de_delante') %>"><%= t('show.gap_sig') %></th>
-            <th title="<%= t('show.vueltas_proyectadas_respecto_al_lider') %>"><%= t('show.gap_lider') %></th>
-            <th><%= t('client.common.media') %></th>
-            <th title="<%= t('show.media_por_vuelta_que_necesitas_para_alcanzar_al') %>"><%= t('common.p_subir') %></th>
-            <th title="<%= t('show.salidas_de_pista_pit_stops_cambios_de_neumatico') %>"><%= t('show.sal_pit_total') %></th>
-            <th title="<%= t('show.tiempo_perdido_en_esas_salidas_pits_exceso') %>"><%= t('show.perdido_total') %></th>
+            <th data-help="<%= t('client.help.v_proy') %>"><%= t('common.v_proy') %></th>
+            <th data-help="<%= t('client.help.total') %>"><%= t('client.common.total') %></th>
+            <th data-help="<%= t('client.help.gap_sig_proj') %>"><%= t('show.gap_sig') %></th>
+            <th data-help="<%= t('client.help.gap_lider_proj') %>"><%= t('show.gap_lider') %></th>
+            <th data-help="<%= t('client.help.media_carrera') %>"><%= t('client.common.media') %></th>
+            <th data-help="<%= t('client.help.p_subir') %>"><%= t('common.p_subir') %></th>
+            <th data-help="<%= t('client.help.sal_pit_total') %>"><%= t('show.sal_pit_total') %></th>
+            <th data-help="<%= t('client.help.perdido_total') %>"><%= t('show.perdido_total') %></th>
           </tr>
         </thead>
         <tbody id="lsProjBody"></tbody>
@@ -158,15 +160,15 @@
           <tr>
             <th>#</th>
             <th><%= t('common.participante') %></th>
-            <th><%= t('client.common.carril') %></th>
-            <% if (race.format === 'team') { %><th><%= t('client.common.piloto') %></th><% } %>
-            <th>V</th>
-            <th title="<%= t('show.vueltas_respecto_al_de_delante_en_la_manga_a') %>"><%= t('show.gap_sig') %></th>
-            <th><%= t('client.common.mejor') %></th>
-            <th><%= t('client.common.media') %></th>
-            <th>Δ</th>
-            <th title="<%= t('show.salidas_de_pista_pit_stops_cambios_de_neumatico_2') %>"><%= t('client.common.salidas') %></th>
-            <th><%= t('show.perdido') %></th>
+            <th data-help="<%= t('client.help.carril') %>"><%= t('client.common.carril') %></th>
+            <% if (race.format === 'team') { %><th data-help="<%= t('client.help.piloto') %>"><%= t('client.common.piloto') %></th><% } %>
+            <th data-help="<%= t('client.help.vueltas_manga') %>">V</th>
+            <th data-help="<%= t('client.help.gap_sig_manga') %>"><%= t('show.gap_sig') %></th>
+            <th data-help="<%= t('client.help.mejor') %>"><%= t('client.common.mejor') %></th>
+            <th data-help="<%= t('client.help.media') %>"><%= t('client.common.media') %></th>
+            <th data-help="<%= t('client.help.delta') %>">Δ</th>
+            <th data-help="<%= t('client.help.salidas') %>"><%= t('client.common.salidas') %></th>
+            <th data-help="<%= t('client.help.perdido') %>"><%= t('show.perdido') %></th>
           </tr>
         </thead>
         <tbody id="lsTableBody"></tbody>
@@ -205,6 +207,44 @@
     </div>
   </section>
   <% } %>
+
+  <!-- ── Gap al líder al cierre de cada manga (gráfica y rejilla) ──────── -->
+  <section class="ls-section" id="lsGapSection" data-lsview="gap">
+    <h2 class="ls-section__title">📉 <%= t('livestats.gap_titulo') %></h2>
+    <p class="ls-proj-hint"><%= t('livestats.gap_hint') %></p>
+    <div class="ls-bar__controls" style="margin-bottom:.6rem">
+      <select id="lsGapFrom" class="ls-select" data-help="<%= t('client.help.gap_rango') %>"></select>
+      <select id="lsGapTo" class="ls-select" data-help="<%= t('client.help.gap_rango') %>"></select>
+      <button type="button" id="lsGapReset" class="ls-btn">↺ <%= t('client.common.todas') %></button>
+    </div>
+    <div class="ls-gap-chart-wrap"><canvas id="lsGapChart"></canvas></div>
+    <p class="ls-proj-hint"><%= t('results.vueltas_que_cada_equipo_piloto_lleva_por_detras') %></p>
+
+    <h3 class="ls-section__title" style="margin-top:1.2rem">🧮 <%= t('livestats.gap_rejilla_titulo') %></h3>
+    <div class="ls-bar__controls" style="margin-bottom:.6rem">
+      <select id="lsGapGridMode" class="ls-select" data-help="<%= t('client.help.gap_modo') %>">
+        <option value="leader"><%= t('results.gap_modo') %>: <%= t('results.gap_modo_lider') %></option>
+        <option value="ahead"><%= t('results.gap_modo') %>: <%= t('results.gap_modo_delante') %></option>
+      </select>
+    </div>
+    <p class="ls-proj-hint" style="margin:.2rem 0 .3rem"><span data-help="<%= t('client.help.gap_chips') %>"><%= t('results.comparar_equipos_elige_2_4_vacio_todos_vs_lider') %></span></p>
+    <div class="prog-entities" id="lsGapGridEntities"></div>
+    <div class="gapgrid-wrap"><table class="gapgrid" id="lsGapGridTable"></table></div>
+    <p class="ls-proj-hint" style="margin-top:.6rem"><%= t('results.vueltas_tras_el_lider_al_cierre_de_cada_manga_0') %></p>
+  </section>
+
+  <!-- ── Dispersión de las vueltas por carril ───────────────────────────── -->
+  <section class="ls-section" id="lsScatterSection" data-lsview="disp">
+    <h2 class="ls-section__title">🎯 <%= t('livestats.tab_dispersion') %></h2>
+    <p class="ls-proj-hint"><%= t('livestats.dispersion_hint') %></p>
+    <div class="ls-bar__controls" style="margin-bottom:.6rem">
+      <select id="lsScatterEntity" class="ls-select" data-help="<%= t('client.help.disp_entidad') %>"></select>
+      <label class="ls-toggle" data-help="<%= t('client.help.disp_salidas') %>"><input type="checkbox" id="lsScatterOutliers"> <%= t('results.dispersion_con_salidas') %></label>
+    </div>
+    <div class="ls-gap-chart-wrap"><canvas id="lsScatterChart"></canvas></div>
+    <div class="lsc-summary" id="lsScatterSummary"></div>
+    <p class="ls-proj-hint" style="margin-top:.6rem"><%= t('results.dispersion_hint') %> <span id="lsScatterInfo"></span></p>
+  </section>
 
   <a href="/race-stats" class="ls-back">← <%= t('show.cambiar_carrera') %></a>
 </div>
@@ -334,6 +374,10 @@
   .ls-wrap.ls-view-manga  [data-lsview]:not([data-lsview~="manga"])  { display:none !important }
   .ls-wrap.ls-view-proj   [data-lsview]:not([data-lsview~="proj"])   { display:none !important }
   .ls-wrap.ls-view-carril [data-lsview]:not([data-lsview~="carril"]) { display:none !important }
+  .ls-wrap.ls-view-gap    [data-lsview]:not([data-lsview~="gap"])    { display:none !important }
+  .ls-wrap.ls-view-disp   [data-lsview]:not([data-lsview~="disp"])   { display:none !important }
+  .ls-gap-chart-wrap { position:relative; height:460px; }
+  @media (max-width:640px){ .ls-gap-chart-wrap { height:340px; } }
   .ls-table th { color:#8b949e; font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; text-align:left; padding:.45rem .55rem; background:#000000 }
   .ls-table td { padding:.45rem .55rem; border-bottom:1px solid #21262d; color:#c9d1d9 }
   .ls-table tr.is-me { background:rgba(31,111,235,.12); color:#fff }
@@ -376,6 +420,10 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/js/chart.umd.min.js"></script>
+<script src="/js/gap-by-manga.js"></script>
+<script src="/js/lane-scatter.js"></script>
+<script src="/js/help-tips.js"></script>
+<%- include('../partials/race-charts-css') %>
 <script>
   const RACE_ID = <%= race.id %>;
   const RACE_FORMAT = <%- JSON.stringify(race.format) %>;
@@ -384,6 +432,7 @@
   let includeOutliers = localStorage.getItem('ls_include_outliers') === '1';
 
   const $ = id => document.getElementById(id);
+  const helpAttr = h => h ? ' data-help="' + String(h).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '"' : '';
   const fmtMs = (ms) => {
     if (ms == null) return '—';
     return (ms / 1000).toFixed(3).replace('.', ',') + 's';
@@ -572,6 +621,7 @@
       if (isProj) {
         // ── Datos de TODA la carrera ─────────────────────────────────────
         $('lsMeLapsLabel').textContent = <%- JSON.stringify(t('show.vueltas_carrera')) %>;
+        $('lsMeLapsLabel').dataset.help = I18N.t('client.help.vueltas_carrera');
         $('lsMeLaps').textContent = me.raceTotalLaps != null ? me.raceTotalLaps : '—';
         $('lsMeBest').textContent = fmtMs(me.raceBestMs);
         const rAvg = includeOutliers ? me.racePaceAllMs : me.racePaceCleanMs;
@@ -586,6 +636,7 @@
       } else {
         // ── Datos de la MANGA actual ─────────────────────────────────────
         $('lsMeLapsLabel').textContent = <%- JSON.stringify(t('show.vueltas_manga')) %>;
+        $('lsMeLapsLabel').dataset.help = I18N.t('client.help.vueltas_manga');
         $('lsMeLaps').textContent = me.totalLaps;
         $('lsMeBest').textContent = fmtMs(me.bestMs);
         $('lsMeAvg').textContent  = fmtMs(me[useAvgKey]);
@@ -745,16 +796,17 @@
       `<th class="${cls(i)}"><div class="ls-cmp2__name">${teamHtml(e.entityName)}</div>` +
       `<div class="ls-cmp2__sub">C${e.lane != null ? e.lane : '—'} · P${racePosOf(data, e)}</div></th>`
     ).join('') + '</tr></thead><tbody>';
-    const row = (label, fn) => `<tr><td class="ls-cmp2__lbl">${label}</td>` +
+    const row = (label, fn, help) => `<tr><td class="ls-cmp2__lbl"${helpAttr(help)}>${label}</td>` +
       cols.map((e, i) => `<td class="${cls(i)}">${fn(e, i)}</td>`).join('') + '</tr>';
     // En vista proyectada, los valores son de TODA la carrera.
     const isProj = currentLsView === 'proj';
     const lapsOf = e => isProj ? (e.raceTotalLaps != null ? e.raceTotalLaps : 0) : e.totalLaps;
     const bestOf = e => isProj ? e.raceBestMs : e.bestMs;
     const avgOf  = e => isProj ? (includeOutliers ? e.racePaceAllMs : e.racePaceCleanMs) : e[avgKey];
-    html += row(isProj ? I18N.t('client.livestats.vueltas_carrera') : I18N.t('client.common.vueltas'), e => lapsOf(e));
-    html += row(I18N.t('client.common.mejor'), e => fmtMs(bestOf(e)));
-    html += row(I18N.t('client.common.media'), e => fmtMs(avgOf(e)));
+    html += row(isProj ? I18N.t('client.livestats.vueltas_carrera') : I18N.t('client.common.vueltas'), e => lapsOf(e),
+      isProj ? I18N.t('client.help.vueltas_carrera') : I18N.t('client.help.vueltas_manga'));
+    html += row(I18N.t('client.common.mejor'), e => fmtMs(bestOf(e)), I18N.t('client.help.mejor'));
+    html += row(I18N.t('client.common.media'), e => fmtMs(avgOf(e)), I18N.t('client.help.media'));
     html += row(I18N.t('client.livestats.consistencia'), e => {
       const { pct, stdMs, level } = consOf(e, isProj);
       if (pct == null) return '—';
@@ -762,13 +814,13 @@
       return `<span class="ls-conscell ${consLevelClass(level)}">` +
         `<span class="ls-conscell__dot"></span>${pct}%` +
         (de ? `<span class="ls-conscell__de">${de}</span>` : '') + '</span>';
-    });
-    html += row(I18N.t('client.livestats.ultima'), e => fmtMs(e.lastLapMs));
+    }, I18N.t('client.help.consistencia'));
+    html += row(I18N.t('client.livestats.ultima'), e => fmtMs(e.lastLapMs), I18N.t('client.help.ultima'));
     html += row(I18N.t('client.livestats.delta_vueltas'), (e, i) => {
       if (i === 0) return '—';
       const d = lapsOf(me) - lapsOf(e);
       return (d > 0 ? '+' : '') + d;
-    });
+    }, I18N.t('client.help.delta_vueltas'));
     html += '</tbody>';
     $('lsCmpTable').innerHTML = html;
 
@@ -906,13 +958,59 @@
     });
   });
 
+  // ── Gap por manga y dispersión por carril (toda la carrera) ─────────────
+  // Se piden al abrir su pestaña y, si se ha abierto, al acabar cada manga o
+  // corregir vueltas: recorren toda la carrera, no van en el refresco por vuelta.
+  const gapChart = PWGap.chart({
+    canvas: $('lsGapChart'), fromSel: $('lsGapFrom'), toSel: $('lsGapTo'), resetBtn: $('lsGapReset'),
+    legendPosition: window.matchMedia('(max-width: 640px)').matches ? 'bottom' : 'right',
+  });
+  const gapGrid = PWGap.grid({ table: $('lsGapGridTable'), chipsBox: $('lsGapGridEntities'), modeSel: $('lsGapGridMode') });
+  const lsScatter = PWLaneScatter.mount({
+    canvas: $('lsScatterChart'), entitySel: $('lsScatterEntity'), outliersChk: $('lsScatterOutliers'),
+    info: $('lsScatterInfo'), summary: $('lsScatterSummary'),
+    laneColors: <%- JSON.stringify(typeof laneColors !== 'undefined' ? laneColors : []) %>,
+  });
+  let gapLoaded = false, scatterLoaded = false;
+  async function loadGap() {
+    try {
+      const r = await fetch(`/races/${RACE_ID}/live-stats/gap.json`);
+      if (!r.ok) return;
+      const d = await r.json();
+      gapLoaded = true;
+      gapChart.setData(d.data || {});
+      gapGrid.setData(d.data || {}, d.mangaTimes || {});
+      if (currentLsView === 'gap') gapChart.show();
+    } catch (e) { /* red caída: se queda con lo que tenía */ }
+  }
+  async function loadScatter() {
+    try {
+      const r = await fetch(`/races/${RACE_ID}/live-stats/lane-scatter.json`);
+      if (!r.ok) return;
+      scatterLoaded = true;
+      lsScatter.setData(await r.json());
+    } catch (e) { /* red caída: se queda con lo que tenía */ }
+  }
+  function openGapTab() {
+    setTimeout(() => gapChart.show(), 30);
+    loadGap();
+  }
+  function openScatterTab() {
+    setTimeout(() => lsScatter.show(), 30);
+    loadScatter();
+  }
+  function refreshRaceCharts() {
+    if (gapLoaded) loadGap();
+    if (scatterLoaded) loadScatter();
+  }
+
   // ── Pestañas de vista: manga actual / proyectada / por carril ───────────
   const LS_VIEW_KEY = 'ls_view_' + RACE_ID;
   const lsWrap = document.querySelector('.ls-wrap');
   function applyLsView(v) {
     if (!lsWrap) return;
     currentLsView = v;
-    lsWrap.classList.remove('ls-view-manga', 'ls-view-proj', 'ls-view-carril');
+    lsWrap.classList.remove('ls-view-manga', 'ls-view-proj', 'ls-view-carril', 'ls-view-gap', 'ls-view-disp');
     lsWrap.classList.add('ls-view-' + v);
     document.querySelectorAll('#lsTabs .ls-tab').forEach(b => b.classList.toggle('is-active', b.dataset.lstab === v));
     try { localStorage.setItem(LS_VIEW_KEY, v); } catch (e) {}
@@ -921,6 +1019,8 @@
     if (typeof latestData !== 'undefined' && latestData) render(latestData);
     // Reajustar la gráfica (pudo crearse oculta = 0px) en manga/proyectada.
     if ((v === 'manga' || v === 'proj') && cmpChart) setTimeout(() => { try { cmpChart.resize(); } catch (e) {} }, 30);
+    if (v === 'gap')  openGapTab();
+    if (v === 'disp') openScatterTab();
   }
   document.querySelectorAll('#lsTabs .ls-tab').forEach(b =>
     b.addEventListener('click', () => applyLsView(b.dataset.lstab)));
@@ -1069,12 +1169,12 @@
     const cols = keys.map(k => ({ name: ENTITY_NAMES[k] || k, d: (LANE_MATRIX[k] || {})[lane] || null }));
     let html = '<thead><tr><th></th>' + cols.map((c, i) =>
       `<th class="${cls(i)}"><div class="ls-cmp2__name">${teamHtml(c.name)}</div></th>`).join('') + '</tr></thead><tbody>';
-    const row = (label, fn) => `<tr><td class="ls-cmp2__lbl">${label}</td>` +
+    const row = (label, fn, help) => `<tr><td class="ls-cmp2__lbl"${helpAttr(help)}>${label}</td>` +
       cols.map((c, i) => `<td class="${cls(i)}">${c.d ? fn(c.d) : '—'}</td>`).join('') + '</tr>';
-    html += row(<%- JSON.stringify(t('client.common.mejor')) %>,   d => fmtMs(d.bestMs));
-    html += row(<%- JSON.stringify(t('client.common.media')) %>,    d => fmtMs(d[avgKey]));
-    html += row(<%- JSON.stringify(t('client.common.vueltas')) %>, d => d.laps);
-    html += row(<%- JSON.stringify(t('client.common.salidas')) %>, d => d.exits);
+    html += row(<%- JSON.stringify(t('client.common.mejor')) %>,   d => fmtMs(d.bestMs),   I18N.t('client.help.grid_vr'));
+    html += row(<%- JSON.stringify(t('client.common.media')) %>,    d => fmtMs(d[avgKey]), I18N.t('client.help.grid_vm'));
+    html += row(<%- JSON.stringify(t('client.common.vueltas')) %>, d => d.laps,           I18N.t('client.help.grid_vueltas'));
+    html += row(<%- JSON.stringify(t('client.common.salidas')) %>, d => d.exits,          I18N.t('client.help.grid_salidas'));
     html += '</tbody>';
     $('lsLaneTable').innerHTML = html;
   }
@@ -1100,16 +1200,18 @@
     const toneOf = i => 'ls-grid-tone-' + (i % 6);
 
     let thead = '<thead><tr class="ls-grid-lanehead"><th rowspan="2">' +
-      (I18N.t('client.show.equipo_piloto')) + '</th><th rowspan="2">' +
-      (I18N.t('client.common.categoria')) + '</th><th rowspan="2">' +
+      (I18N.t('client.show.equipo_piloto')) + '</th><th rowspan="2"' + helpAttr(I18N.t('client.help.categoria')) + '>' +
+      (I18N.t('client.common.categoria')) + '</th><th rowspan="2"' + helpAttr(I18N.t('client.help.vueltas_totales')) + '>' +
       (I18N.t('client.show.vueltas_totales')) + '</th>';
     LANES_LIST.forEach((ln, i) => { thead += `<th colspan="6" class="${toneOf(i)}">${I18N.t('client.common.carril')} ${ln}</th>`; });
     thead += '</tr><tr class="ls-grid-subhead">';
     LANES_LIST.forEach((ln, i) => {
       const tn = toneOf(i);
-      thead += `<th class="${tn}">${I18N.t('client.common.piloto')}</th><th class="${tn}">${I18N.t('client.common.vueltas')}</th>` +
-               `<th class="${tn}">VR</th><th class="${tn}">VM</th>` +
-               `<th class="${tn}">${I18N.t('client.common.salidas')}</th><th class="${tn}">${I18N.t('client.show.pit_stops')}</th>`;
+      thead += `<th class="${tn}"${helpAttr(I18N.t('client.help.grid_piloto'))}>${I18N.t('client.common.piloto')}</th>` +
+               `<th class="${tn}"${helpAttr(I18N.t('client.help.grid_vueltas'))}>${I18N.t('client.common.vueltas')}</th>` +
+               `<th class="${tn}"${helpAttr(I18N.t('client.help.grid_vr'))}>VR</th><th class="${tn}"${helpAttr(I18N.t('client.help.grid_vm'))}>VM</th>` +
+               `<th class="${tn}"${helpAttr(I18N.t('client.help.grid_salidas'))}>${I18N.t('client.common.salidas')}</th>` +
+               `<th class="${tn}"${helpAttr(I18N.t('client.help.grid_pits'))}>${I18N.t('client.show.pit_stops')}</th>`;
     });
     thead += '</tr></thead>';
 
@@ -1193,6 +1295,8 @@
   socket.on('manga:started', fetchData);   // raro: sin rebote, cuanto antes mejor
   socket.on('manga:stopped', fetchData);
   socket.on('manga:stopped', fetchLaneGridData);
+  socket.on('manga:stopped', refreshRaceCharts);
+  socket.on('laps:corrected', refreshRaceCharts);
   socket.on('manga:paused', () => { racePaused = true; });
   socket.on('manga:resumed', () => { racePaused = false; fetchData(); });
   // Cambio de neumático: refresca cuanto antes el 🛞 de la columna Salidas.

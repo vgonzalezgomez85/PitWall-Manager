@@ -35,6 +35,8 @@ const { buildRaceHighlights } = require('../lib/raceHighlights');
 const { localeFor } = require('../utils/locale');
 
 const LaneColors = require('../services/LaneColors');
+const RaceChartData = require('../services/RaceChartData');
+const { buildGapByManga } = require('../lib/gapByManga');
 const { addClubBand } = require('../utils/excelClubBand');
 
 // Podio y mejor vuelta de cada carrera finalizada para /results. La página es
@@ -1344,21 +1346,15 @@ class SessionController {
 
     const N = entityKeys.length;
     const positionPoints = {};
-    const gapPoints = {};   // gap de VUELTAS frente al líder, por tiempo de carrera
-    entityKeys.forEach(k => { positionPoints[k] = []; gapPoints[k] = []; });
+    entityKeys.forEach(k => { positionPoints[k] = []; });
     let cumTimeMs = 0;
-    let mangaOrd  = 0;   // ordinal de manga disputada (M1, M2, … para el eje X del gap)
-    const mangaTimes = {};   // mangaOrd → started_at real (hora de la rejilla de gap)
 
     mangaSeq.forEach(m => {
       const mLaps = lapsIdx.get(m.id);
       if (!mLaps || mLaps.length === 0) return;   // manga sin disputar
-      mangaOrd++;
-      if (m.started_at) mangaTimes[mangaOrd] = m.started_at;
       const durMs = m.actual_duration_ms || durDefault;
       const tStartMin = +(cumTimeMs / 60000).toFixed(2);   // inicio de esta manga
       cumTimeMs += durMs;
-      const pitThisManga = {};
       mLaps.forEach(r => {
         const k = entityKeyOf(r);
         if (!cumE[k]) return;
@@ -1366,7 +1362,6 @@ class SessionController {
         cumE[k].cleanTime  += r.clean_time || 0;
         cumE[k].cleanCount += r.clean_laps || 0;
         cumE[k].raced      += 1;
-        pitThisManga[k]     = (pitThisManga[k] || 0) + (r.pits || 0);
       });
       // Proyección causal de vueltas al final (datos sólo hasta este cierre).
       const proj = {};
@@ -1387,21 +1382,21 @@ class SessionController {
         if (positionPoints[k].length === 0) positionPoints[k].push({ x: tStartMin, y: N });
         positionPoints[k].push({ x: tMin, y: idx + 1 });
       });
-      // Gap de vueltas frente al líder (el que MÁS vueltas reales lleva a este
-      // cierre), por manga. Líder = 0; el resto NEGATIVO (vueltas perdidas).
-      const leaderLaps = Math.max(0, ...entityKeys.map(k => cumE[k].laps));
-      entityKeys.forEach(k => {
-        if (cumE[k].laps <= 0) return;   // aún no ha corrido
-        gapPoints[k].push({ x: mangaOrd, y: cumE[k].laps - leaderLaps, pit: pitThisManga[k] || 0 });
-      });
     });
+
+    const gap = buildGapByManga({
+      mangas: mangaSeq,
+      lapTotals: lapTotalsByManga.map(r => ({ manga_id: r.manga_id, key: entityKeyOf(r), laps: r.laps, pits: r.pits })),
+      entityKeys,
+    });
+    const mangaTimes = gap.mangaTimes;
 
     const positionData = {};
     const gapData = {};
     results.forEach(r => {
       const k = `${r.entity_type}_${r.entity_id}`;
       positionData[k] = { name: r.entity_name, color: r.color, points: positionPoints[k] };
-      gapData[k]      = { name: r.entity_name, color: r.color, points: gapPoints[k] };
+      gapData[k]      = { name: r.entity_name, color: r.color, points: gap.points[k] || [] };
     });
 
     // ── Advanced stats por entidad (race-wide) ────────────────────────────
@@ -1531,6 +1526,7 @@ class SessionController {
       highlights,
       raceBestLapMs, raceBestEntity, raceBestLane, startLaneByEntity,
       progressionByEntity, positionData, gapData, mangaTimes,
+      laneScatter: RaceChartData.laneScatter(race.id),
       advancedStats,
       perOccurrence, occColumns,
       pole,
@@ -1617,6 +1613,11 @@ class SessionController {
     if (chartJs) {
       out = out.replace(/<script[^>]*src="\/js\/chart\.umd\.min\.js"[^>]*><\/script>/i,
         '<script>\n' + chartJs + '\n</script>');
+    }
+    for (const name of ['gap-by-manga.js', 'lane-scatter.js', 'help-tips.js']) {
+      let js = '';
+      try { js = fs.readFileSync(path.join(__dirname, '../../public/js', name), 'utf8'); } catch {}
+      if (js) out = out.replace('<script src="/js/' + name + '"></script>', () => '<script>\n' + js + '\n</script>');
     }
     out = out.replace(/<link[^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*>\s*/gi, '');
     out = out.replace(/<link[^>]*rel="preconnect"[^>]*>\s*/gi, '');

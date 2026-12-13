@@ -25,6 +25,8 @@ const DriverShift   = require('../models/DriverShift');
 const TimingService = require('../services/TimingService');
 const StatsWorkerClient = require('../services/StatsWorkerClient');
 const raceWideStats = require('../engine/raceWideStats');
+const RaceChartData = require('../services/RaceChartData');
+const LaneColors    = require('../services/LaneColors');
 const db            = require('../config/database');
 const { stintConsistency } = require('../lib/consistency');
 
@@ -77,6 +79,14 @@ const _jsonCache = new Map();   // `${raceId}:${mangaId}` → { ts, mut, payload
 const _rwCache    = new Map();   // raceId → { ts, mut, bundle }
 const _rwInFlight = new Set();   // raceId con una petición al worker en vuelo
 const RW_MIN_REFRESH_MS = 800;   // no pedir otro refresco antes de esto
+
+// Gap por manga y dispersión por carril recorren TODA la carrera y se piden al
+// abrir su pestaña y al acabar cada manga, desde cada pantalla abierta.
+// El gap solo mira mangas acabadas: cambia si acaba otra o si se corrige una.
+// La dispersión incluye la manga en curso: con ella viva, caduca por tiempo.
+const _gapCache     = new Map();   // raceId → { sig, payload }
+const _scatterCache = new Map();   // raceId → { sig, ts, payload }
+const SCATTER_LIVE_TTL_MS = 15000;
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -368,6 +378,7 @@ class LiveStatsController {
       t: req.t, lang, race, tandas, allMangas,
       selectedMangaId,
       isActive: TimingService.activeMangaId === selectedMangaId,
+      laneColors: LaneColors.forRace(race),
       ...laneGrid,
     });
   }
@@ -381,6 +392,34 @@ class LiveStatsController {
     const race = Race.findById(req.params.id);
     if (!race) return res.status(404).json({ error: 'race_not_found' });
     res.json(LiveStatsController._buildLaneGridData(race));
+  }
+
+  // GET /races/:id/live-stats/gap.json
+  static gap(req, res) {
+    const race = Race.findById(req.params.id);
+    if (!race) return res.status(404).json({ error: 'race_not_found' });
+    const finished = db.prepare(`SELECT id FROM mangas WHERE race_id = ? AND status = 'finished' ORDER BY id`)
+      .all(race.id).map(r => r.id);
+    const sig = finished.join(',') + '|' + Lap.mutationsInvolving(finished);
+    const c = _gapCache.get(race.id);
+    if (c && c.sig === sig) return res.json(c.payload);
+    const payload = RaceChartData.gapByManga(race.id, { onlyFinished: true });
+    _gapCache.set(race.id, { sig, payload });
+    res.json(payload);
+  }
+
+  // GET /races/:id/live-stats/lane-scatter.json
+  static laneScatter(req, res) {
+    const race = Race.findById(req.params.id);
+    if (!race) return res.status(404).json({ error: 'race_not_found' });
+    const active = TimingService.activeMangaId;
+    const live = !!active && Manga.findById(active)?.race_id === race.id;
+    const sig = live ? 'live:' + active : 'mut:' + Lap.mutationCount;
+    const c = _scatterCache.get(race.id);
+    if (c && c.sig === sig && (!live || Date.now() - c.ts < SCATTER_LIVE_TTL_MS)) return res.json(c.payload);
+    const payload = RaceChartData.laneScatter(race.id);
+    _scatterCache.set(race.id, { sig, ts: Date.now(), payload });
+    res.json(payload);
   }
 
   // GET /races/:id/live-stats.json?mangaId=N&entity=team_5

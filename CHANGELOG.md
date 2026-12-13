@@ -13,6 +13,19 @@ sección que toque: **Añadido** (nuevo), **Mejorado** (existente a mejor),
 
 ---
 
+## [1.74.0] — 2026-12-13
+
+### Añadido
+- **Estadísticas en vivo: pestaña «Gap por manga»**. La gráfica y la rejilla del gap al líder que ya había en Resultados, ahora también durante la carrera. Cuentan solo las mangas terminadas y se actualizan al acabar cada una o al corregir vueltas.
+- **Dispersión de las vueltas por carril**, en las estadísticas en vivo y en Resultados. Cada carril es una columna de puntos (una vuelta cada uno) con una raya en la mediana de sus vueltas limpias. Se ve de un vistazo qué carril es más rápido y más regular. Puedes resaltar un equipo o piloto frente al resto y añadir las salidas (▲) y los pit-stops (◆). En carreras muy largas se pinta una muestra de las vueltas, y la gráfica lo avisa.
+- **Ayuda en las etiquetas** de las estadísticas en vivo y de Resultados. Al pasar el ratón, al tocar en el móvil o con el teclado, sale una frase que explica qué es cada dato: pestañas, tarjetas, columnas de las tablas, destacados, Estadísticas avanzadas y panel de pilotos. Las etiquetas con ayuda llevan un subrayado punteado.
+
+### Mejorado
+- **Rejilla de gap** (en directo y en Resultados): nuevo selector para ver el gap **al líder** o **al de delante**.
+
+### Corregido
+- **Estadísticas en vivo desde otro dispositivo**: «Comparativa por carril» no se actualizaba al acabar cada manga si la página se miraba desde otra IP (un móvil o una pantalla de la red), porque esa consulta no era pública. Ahora sí se actualiza.
+
 ## [1.73.0] — 2026-12-09
 
 ### Añadido

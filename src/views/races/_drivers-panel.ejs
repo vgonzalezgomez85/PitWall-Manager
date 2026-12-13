@@ -22,16 +22,18 @@
         <td class="dp-num" data-v="${d.consistency ?? -1}">${fmtPct(d.consistency)}</td>
         <td class="dp-num" data-v="${d.exits}">${d.exits || '—'}</td>
         <td class="dp-num" data-v="${d.pits}">${d.pits || '—'}</td>`;
+  // `head` se pinta sin escapar: la ayuda se escapa aquí.
+  const help = (k) => 'data-help="' + String(t(k)).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '"';
   const head = `
-        <th class="dp-num" data-sort="num">${t('_drivers-panel.al_volante')}</th>
-        <th class="dp-num" data-sort="num">${t('_drivers-panel.mangas')}</th>
-        <th class="dp-num" data-sort="num">${t('common.vueltas')}</th>
-        <th class="dp-num" data-sort="num" title="${t('_drivers-panel.vph_title')}">${t('_drivers-panel.vph')}</th>
-        <th class="dp-num" data-sort="num" data-asc="1">${t('_drivers-panel.mejor')}</th>
-        <th class="dp-num" data-sort="num" data-asc="1">${t('_drivers-panel.media')}</th>
-        <th class="dp-num" data-sort="num" title="${t('_drivers-panel.const_title')}">${t('_drivers-panel.const')}</th>
-        <th class="dp-num" data-sort="num">${t('_drivers-panel.salidas')}</th>
-        <th class="dp-num" data-sort="num">${t('_drivers-panel.pits')}</th>`;
+        <th class="dp-num" data-sort="num"><span ${help('client.help.r_dp_volante')}>${t('_drivers-panel.al_volante')}</span></th>
+        <th class="dp-num" data-sort="num"><span ${help('client.help.r_dp_mangas')}>${t('_drivers-panel.mangas')}</span></th>
+        <th class="dp-num" data-sort="num"><span ${help('client.help.r_dp_vueltas')}>${t('common.vueltas')}</span></th>
+        <th class="dp-num" data-sort="num"><span ${help('_drivers-panel.vph_title')}>${t('_drivers-panel.vph')}</span></th>
+        <th class="dp-num" data-sort="num" data-asc="1"><span ${help('client.help.mejor')}>${t('_drivers-panel.mejor')}</span></th>
+        <th class="dp-num" data-sort="num" data-asc="1"><span ${help('client.help.media')}>${t('_drivers-panel.media')}</span></th>
+        <th class="dp-num" data-sort="num"><span ${help('_drivers-panel.const_title')}>${t('_drivers-panel.const')}</span></th>
+        <th class="dp-num" data-sort="num"><span ${help('client.help.r_salidas_vueltas')}>${t('_drivers-panel.salidas')}</span></th>
+        <th class="dp-num" data-sort="num"><span ${help('client.help.pits')}>${t('_drivers-panel.pits')}</span></th>`;
 %>
 <div class="dp" id="driversPanel">
   <div class="dp__head">

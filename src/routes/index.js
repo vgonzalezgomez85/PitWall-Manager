@@ -519,6 +519,8 @@ router.get( '/race-stats',                        LiveStatsController.index);
 router.get( '/races/:id/live-stats',              LiveStatsController.show);
 router.get( '/races/:id/live-stats.json',         LiveStatsController.json);
 router.get( '/races/:id/live-stats/lanes.json',   LiveStatsController.lanes);
+router.get( '/races/:id/live-stats/gap.json',     LiveStatsController.gap);
+router.get( '/races/:id/live-stats/lane-scatter.json', LiveStatsController.laneScatter);
 
 // Resultados públicos (consulta de carreras finalizadas, sin corrección)
 router.get( '/results',                           SessionController.resultsIndex);

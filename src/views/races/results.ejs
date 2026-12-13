@@ -387,30 +387,31 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
 
     <!-- Tab nav -->
     <div class="results-tabs">
-      <button class="results-tab active" data-tab="matrix">
+      <button class="results-tab active" data-tab="matrix" data-help="<%= t('client.help.r_tab_matrix') %>">
         <%= t('results.tab_resultados') %>
       </button>
-      <button class="results-tab" data-tab="lanes"><%= t('results.por_carril_tab') %></button>
-      <button class="results-tab" data-tab="progression">
+      <button class="results-tab" data-tab="lanes" data-help="<%= t('client.help.r_tab_lanes') %>"><%= t('results.por_carril_tab') %></button>
+      <button class="results-tab" data-tab="scatter" data-help="<%= t('client.help.tab_disp') %>"><%= t('results.dispersion_tab') %></button>
+      <button class="results-tab" data-tab="progression" data-help="<%= t('client.help.r_tab_progression') %>">
         <%= t('results.progresion') %>
       </button>
-      <button class="results-tab" data-tab="positions">
+      <button class="results-tab" data-tab="positions" data-help="<%= t('client.help.r_tab_positions') %>">
         <%= t('results.posiciones') %>
       </button>
-      <button class="results-tab" data-tab="gap">
+      <button class="results-tab" data-tab="gap" data-help="<%= t('client.help.tab_gap') %>">
         <%= t('results.gap_al_lider') %>
       </button>
-      <button class="results-tab" data-tab="gapgrid">
+      <button class="results-tab" data-tab="gapgrid" data-help="<%= t('client.help.r_tab_gapgrid') %>">
         <%= t('results.gap_rejilla') %>
       </button>
-      <button class="results-tab" data-tab="advanced">
+      <button class="results-tab" data-tab="advanced" data-help="<%= t('client.help.r_tab_advanced') %>">
         <%= t('results.estadisticas_avanzadas') %>
       </button>
       <% if (typeof driverStats !== 'undefined' && driverStats) { %>
-      <button class="results-tab" data-tab="drivers"><%= t('results.pilotos') %></button>
+      <button class="results-tab" data-tab="drivers" data-help="<%= t('client.help.r_tab_drivers') %>"><%= t('results.pilotos') %></button>
       <% } %>
       <% if (typeof pole !== 'undefined' && pole) { %>
-      <button class="results-tab" data-tab="pole">Pole</button>
+      <button class="results-tab" data-tab="pole" data-help="<%= t('client.help.r_tab_pole') %>">Pole</button>
       <% } %>
     </div>
 
@@ -563,14 +564,14 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
           <div class="race-hl__grid">
             <% if (h.mostConsistent) { %>
               <div class="race-hl__card">
-                <div class="race-hl__label"><%= t('results.dest_mas_regular') %></div>
+                <div class="race-hl__label"><span data-help="<%= t('client.help.r_hl_regular') %>"><%= t('results.dest_mas_regular') %></span></div>
                 <div class="race-hl__name"><%= h.mostConsistent.name %></div>
                 <div class="race-hl__meta"><%= t('results.dest_pct_consistencia', { pct: fmtPct(h.mostConsistent.pct) }) %></div>
               </div>
             <% } %>
             <% if (h.bestManga) { const bm = h.bestManga; %>
               <div class="race-hl__card">
-                <div class="race-hl__label"><%= t('results.dest_mejor_manga') %></div>
+                <div class="race-hl__label"><span data-help="<%= t('client.help.r_hl_manga') %>"><%= t('results.dest_mejor_manga') %></span></div>
                 <div class="race-hl__name"><%= bm.name %></div>
                 <div class="race-hl__meta">
                   <%= t('results.dest_n_vueltas', { n: bm.laps }) %> ·
@@ -580,28 +581,28 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
             <% } %>
             <% if (h.longestStreak) { %>
               <div class="race-hl__card">
-                <div class="race-hl__label"><%= t('results.dest_racha') %></div>
+                <div class="race-hl__label"><span data-help="<%= t('client.help.r_hl_racha') %>"><%= t('results.dest_racha') %></span></div>
                 <div class="race-hl__name"><%= h.longestStreak.name %></div>
                 <div class="race-hl__meta"><%= t('results.dest_n_seguidas', { n: h.longestStreak.laps }) %></div>
               </div>
             <% } %>
             <% if (h.fewestExits) { const fe = h.fewestExits; %>
               <div class="race-hl__card">
-                <div class="race-hl__label"><%= t('results.dest_menos_salidas') %></div>
+                <div class="race-hl__label"><span data-help="<%= t('client.help.r_hl_salidas') %>"><%= t('results.dest_menos_salidas') %></span></div>
                 <div class="race-hl__name"><%= fe.names.join(', ') %><% if (fe.more) { %> <span class="race-hl__more"><%= t('results.dest_y_mas', { n: fe.more }) %></span><% } %></div>
                 <div class="race-hl__meta"><%= fe.count === 0 ? t('results.dest_ninguna_salida') : (fe.count === 1 ? t('results.dest_una_salida') : t('results.dest_n_salidas', { n: fe.count })) %></div>
               </div>
             <% } %>
             <% if (h.poleGain) { %>
               <div class="race-hl__card">
-                <div class="race-hl__label"><%= t('results.dest_remontada_pole') %></div>
+                <div class="race-hl__label"><span data-help="<%= t('client.help.r_hl_pole') %>"><%= t('results.dest_remontada_pole') %></span></div>
                 <div class="race-hl__name"><%= h.poleGain.name %></div>
                 <div class="race-hl__meta"><%= t('results.dest_pole_hint', { from: h.poleGain.from, to: h.poleGain.to }) %></div>
               </div>
             <% } %>
             <% if (h.laneKings.length) { %>
               <div class="race-hl__card race-hl__card--lanes">
-                <div class="race-hl__label"><%= t('results.dest_rapido_pista') %></div>
+                <div class="race-hl__label"><span data-help="<%= t('client.help.r_hl_pista') %>"><%= t('results.dest_rapido_pista') %></span></div>
                 <ul class="race-hl__lanes">
                   <% h.laneKings.forEach(k => { const lc = LANE_COLORS[k.lane - 1] || '#8b949e'; %>
                     <li>
@@ -625,7 +626,7 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
             <tr>
               <th class="matrix-pos">#</th>
               <th class="matrix-name"><%= t('common.equipo_piloto') %></th>
-              <th class="matrix-laps"><%= t('client.common.vueltas') %></th>
+              <th class="matrix-laps"><span data-help="<%= t('client.help.r_vueltas') %>"><%= t('client.common.vueltas') %></span></th>
               <% if (perOcc) { %>
                 <% occColumns.forEach(col => {
                      // Separador de grupo al empezar un carril nuevo (occ === 1).
@@ -719,7 +720,7 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
 
               <!-- Fastest lap row -->
               <tr class="matrix-stat matrix-stat--best">
-                <td class="matrix-stat__label"><%= t('client.common.vuelta_rapida') %></td>
+                <td class="matrix-stat__label"><span data-help="<%= t('client.help.r_vr') %>"><%= t('client.common.vuelta_rapida') %></span></td>
                 <td class="matrix-stat__total"><%= fmtSec(r.best_lap_ms) %><% if (bestLapLane) { %><span class="lane-rank lane-rank--top" title="<%= t('results.carril_de_la_vuelta_rapida') %>">(<%= bestLapLane %>)</span><% } %></td>
                 <% if (perOcc) { %>
                   <% occColumns.forEach(col => {
@@ -752,7 +753,7 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
 
               <!-- Average row -->
               <tr class="matrix-stat matrix-stat--avg">
-                <td class="matrix-stat__label"><%= t('results.media_gen_mejor_med') %></td>
+                <td class="matrix-stat__label"><span data-help="<%= t('client.help.r_media') %>"><%= t('results.media_gen_mejor_med') %></span></td>
                 <td class="matrix-stat__total"><%= fmtSec(Math.round(r.avg_lap_ms)) %><% if (bestAvgLane) { %><span class="stat-best-lane" title="<%= t('results.mejor_media_de_carril') %>"> / <%= fmtSec(Math.round(bestAvgMs)) %><span class="lane-rank">(<%= bestAvgLane %>)</span></span><% } %></td>
                 <% if (perOcc) { %>
                   <% occColumns.forEach(col => {
@@ -777,7 +778,7 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
 
               <!-- Consistency row (per lane) -->
               <tr class="matrix-stat matrix-stat--cons">
-                <td class="matrix-stat__label"><%= t('results.const_sin') %></td>
+                <td class="matrix-stat__label"><span data-help="<%= t('client.help.r_const') %>"><%= t('results.const_sin') %></span></td>
                 <td class="matrix-stat__total">
                   <% if (r.raceConsistency != null) { %><span class="res-cons <%= consClass(r.raceConsistencyLevel) %>"><%= fmtPct(r.raceConsistency) %></span><% } else { %>—<% } %>
                 </td>
@@ -809,7 +810,7 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
               <!-- Slowest + exits row -->
               <tr class="matrix-stat matrix-stat--worst">
                 <td class="matrix-stat__label">
-                  <%= t('client.common.salidas') %>
+                  <span data-help="<%= t('client.help.r_salidas') %>"><%= t('client.common.salidas') %></span>
                   <span class="exit-total">(<%= (r.perLane||[]).reduce((s,pl)=>s+(pl.exit_count||0),0) %>)</span>
                 </td>
                 <td class="matrix-stat__total">—</td>
@@ -846,7 +847,7 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
               %>
               <tr class="matrix-stat matrix-stat--pit">
                 <td class="matrix-stat__label">
-                  <%= t('results.pit_stops_2') %>
+                  <span data-help="<%= t('client.help.r_pits') %>"><%= t('results.pit_stops_2') %></span>
                   <span class="exit-total">(<%= totalPitStops %>)</span>
                 </td>
                 <td class="matrix-stat__total">—</td>
@@ -914,9 +915,9 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
               <th rowspan="2" class="pc-pos pc-sort" data-col="0" data-dir="asc" title="<%= t('results.por_carril_orden_general') %>">#</th>
               <th rowspan="2" class="pc-name"><%= t('common.participante') %></th>
               <th rowspan="2" class="pc-num pc-sort" data-col="2" data-dir="desc" title="<%= t('results.por_carril_ordenar') %>"><%= t('results.por_carril_vueltas') %></th>
-              <th rowspan="2" class="pc-num pc-sort" data-col="3" data-dir="desc" title="<%= t('results.por_carril_sector_ayuda', { max: comaSectors - 1 }) %>"><%= t('results.por_carril_sector') %></th>
-              <th colspan="<%= pcLanes.length %>" class="pc-grp"><%= t('results.por_carril_vueltas_carril') %></th>
-              <th colspan="<%= pcLanes.length %>" class="pc-grp"><%= t('results.por_carril_mejor_carril') %></th>
+              <th rowspan="2" class="pc-num pc-sort" data-col="3" data-dir="desc" ><span data-help="<%= t('results.por_carril_sector_ayuda', { max: comaSectors - 1 }) %>"><%= t('results.por_carril_sector') %></span></th>
+              <th colspan="<%= pcLanes.length %>" class="pc-grp"><span data-help="<%= t('client.help.r_pc_vueltas_carril') %>"><%= t('results.por_carril_vueltas_carril') %></span></th>
+              <th colspan="<%= pcLanes.length %>" class="pc-grp"><span data-help="<%= t('client.help.r_pc_mejor_carril') %>"><%= t('results.por_carril_mejor_carril') %></span></th>
             </tr>
             <tr>
               <% pcLanes.forEach((l, k) => { %><th class="pc-lane pc-sort <%= k === 0 ? 'pc-first' : '' %>" data-col="<%= 4 + k %>" data-dir="desc" title="<%= t('results.por_carril_ordenar') %>"><%= t('results.por_carril_abrev') %><%= l %></th><% }) %>
@@ -1018,7 +1019,7 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
     <div class="results-panel" id="tab-progression">
       <div class="progression-controls">
         <div class="prog-control prog-control--wide">
-          <label><%= t('results.equipos_pilotos_compara') %></label>
+          <label><span data-help="<%= t('client.help.r_prog_entities') %>"><%= t('results.equipos_pilotos_compara') %></span></label>
           <div id="progEntities" class="prog-entities"></div>
         </div>
         <div class="prog-control">
@@ -1026,12 +1027,12 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
           <select id="progManga" class="prog-select" disabled title="<%= t('results.siempre_todas_las_mangas') %>"><option value="all"><%= t('client.common.todas') %></option></select>
         </div>
         <div class="prog-control">
-          <label for="progDriver"><%= t('client.common.piloto') %></label>
+          <label for="progDriver"><span data-help="<%= t('client.help.r_prog_piloto') %>"><%= t('client.common.piloto') %></span></label>
           <select id="progDriver" class="prog-select"><option value="all"><%= t('common.todos') %></option></select>
         </div>
         <div class="prog-control">
           <label>
-            <%= t('common.carriles') %>
+            <span data-help="<%= t('client.help.r_prog_carriles') %>"><%= t('common.carriles') %></span>
             <span class="prog-lane-actions">
               <button type="button" id="progLanesAll"  class="prog-mini-btn"><%= t('common.todos') %></button>
               <button type="button" id="progLanesNone" class="prog-mini-btn"><%= t('results.ninguno') %></button>
@@ -1042,13 +1043,13 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
         <div class="prog-control">
           <label><%= t('results.mostrar') %></label>
           <div class="prog-checks">
-            <label class="prog-check"><input type="checkbox" id="progShowExits" checked> <%= t('results.pinos') %></label>
-            <label class="prog-check"><input type="checkbox" id="progShowPits" checked> <%= t('results.pit_stops') %></label>
+            <label class="prog-check" data-help="<%= t('client.help.r_prog_pinos') %>"><input type="checkbox" id="progShowExits" checked> <%= t('results.pinos') %></label>
+            <label class="prog-check" data-help="<%= t('client.help.r_prog_pits') %>"><input type="checkbox" id="progShowPits" checked> <%= t('results.pit_stops') %></label>
           </div>
         </div>
         <div class="prog-subtabs">
-          <button class="prog-subtab active" data-prog="abs"><%= t('common.tiempo') %></button>
-          <button class="prog-subtab" data-prog="delta">Δ <%= t('results.delta_vs_media') %></button>
+          <button class="prog-subtab active" data-prog="abs" data-help="<%= t('client.help.r_prog_tiempo') %>"><%= t('common.tiempo') %></button>
+          <button class="prog-subtab" data-prog="delta" data-help="<%= t('client.help.r_prog_delta') %>">Δ <%= t('results.delta_vs_media') %></button>
         </div>
       </div>
       <div class="prog-chart-wrap" style="height: 620px;">
@@ -1065,10 +1066,6 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
   .prog-control > label { color:#8b949e; font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; }
   .prog-select { background:#161b22; color:#c9d1d9; border:1px solid #30363d; border-radius:6px; padding:.45rem .7rem; font-size:.9rem; min-width:140px; }
   .prog-control--wide { flex:1 1 100%; }
-  .prog-entities { display:flex; gap:.4rem; flex-wrap:wrap; padding:.3rem 0; max-height:120px; overflow-y:auto; }
-  .prog-entity-chip { display:inline-flex; align-items:center; gap:.35rem; padding:.3rem .7rem; border:1px solid #30363d; border-radius:14px; background:#161b22; color:#c9d1d9; font-size:.85rem; cursor:pointer; user-select:none; }
-  .prog-entity-chip.active { border-color:#1f6feb; color:#fff; font-weight:600; box-shadow:0 0 0 2px rgba(31,111,235,.18) inset; }
-  .prog-entity-chip__dot { width:9px; height:9px; border-radius:50%; }
   .prog-lanes { display:flex; gap:.4rem; flex-wrap:wrap; padding:.3rem 0; }
   .prog-lane-chip { display:inline-flex; align-items:center; gap:.3rem; padding:.25rem .55rem; border:1px solid #30363d; border-radius:14px; background:#161b22; color:#c9d1d9; font-size:.8rem; cursor:pointer; user-select:none; }
   .prog-lane-chip.active { background:rgba(31,111,235,.2); border-color:#1f6feb; color:#58a6ff; font-weight:600; }
@@ -1100,11 +1097,11 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
     <div class="results-panel" id="tab-gap">
       <div class="progression-controls">
         <div class="prog-control">
-          <label for="gapFrom"><%= t('results.desde_manga') %></label>
+          <label for="gapFrom"><span data-help="<%= t('client.help.gap_rango') %>"><%= t('results.desde_manga') %></span></label>
           <select id="gapFrom" class="prog-select"></select>
         </div>
         <div class="prog-control">
-          <label for="gapTo"><%= t('results.hasta_manga') %></label>
+          <label for="gapTo"><span data-help="<%= t('client.help.gap_rango') %>"><%= t('results.hasta_manga') %></span></label>
           <select id="gapTo" class="prog-select"></select>
         </div>
         <div class="prog-control">
@@ -1124,8 +1121,15 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
 
     <!-- ── Gap to leader (grid / matrix) ── -->
     <div class="results-panel" id="tab-gapgrid">
+      <div class="prog-control">
+        <label for="gapgridMode"><span data-help="<%= t('client.help.gap_modo') %>"><%= t('results.gap_modo') %></span></label>
+        <select id="gapgridMode" class="prog-select">
+          <option value="leader"><%= t('results.gap_modo_lider') %></option>
+          <option value="ahead"><%= t('results.gap_modo_delante') %></option>
+        </select>
+      </div>
       <div class="prog-control prog-control--wide">
-        <label><%= t('results.comparar_equipos_elige_2_4_vacio_todos_vs_lider') %></label>
+        <label><span data-help="<%= t('client.help.gap_chips') %>"><%= t('results.comparar_equipos_elige_2_4_vacio_todos_vs_lider') %></span></label>
         <div id="gapgridEntities" class="prog-entities"></div>
       </div>
       <div class="gapgrid-wrap">
@@ -1136,36 +1140,44 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
       </p>
     </div>
 
-    <style>
-      .gapgrid-wrap { overflow-x: auto; border: 1px solid #21262d; border-radius: 12px; }
-      .gapgrid { border-collapse: collapse; width: 100%; font-size: .82rem; font-variant-numeric: tabular-nums; }
-      .gapgrid th, .gapgrid td { padding: .35rem .5rem; text-align: right; white-space: nowrap; border-bottom: 1px solid #161b22; }
-      .gapgrid thead th { position: sticky; top: 0; background: #1f3a5f; color: #fff; font-weight: 700; z-index: 2; }
-      .gapgrid__name { text-align: left !important; position: sticky; left: 0; background: #0d1117; z-index: 1; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
-      .gapgrid thead .gapgrid__name { z-index: 3; background: #1f3a5f; }
-      .gapgrid__time { display: block; font-size: .7rem; font-weight: 400; opacity: .75; }
-      .gapgrid__time--newday { opacity: 1; color: #f0b72f; }
-      .gapgrid tbody tr:hover td { background: rgba(255,255,255,.03); }
-      .gapgrid__dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: .4rem; vertical-align: middle; }
-      .gapgrid td { color: #c9d1d9; position: relative; }
-      /* Pit-stop en esa manga → borde dorado llamativo. */
-      .gapgrid td.gapgrid--pit { box-shadow: inset 0 0 0 2px #f0b72f; border-radius: 3px; font-weight: 700; }
-    </style>
+
+    <!-- ── Dispersión de vueltas por carril ── -->
+    <div class="results-panel" id="tab-scatter">
+      <div class="progression-controls">
+        <div class="prog-control">
+          <label for="scatterEntity"><span data-help="<%= t('client.help.disp_entidad') %>"><%= t('results.dispersion_participante') %></span></label>
+          <select id="scatterEntity" class="prog-select"></select>
+        </div>
+        <div class="prog-control">
+          <label>&nbsp;</label>
+          <label style="cursor:pointer; user-select:none; color:#8b949e; font-size:.85rem" data-help="<%= t('client.help.disp_salidas') %>">
+            <input type="checkbox" id="scatterOutliers"> <%= t('results.dispersion_con_salidas') %>
+          </label>
+        </div>
+      </div>
+      <div class="prog-chart-wrap" style="height: 560px;">
+        <canvas id="scatterChart"></canvas>
+      </div>
+      <div class="lsc-summary" id="scatterSummary"></div>
+      <p class="prog-hint"><%= t('results.dispersion_hint') %> <span id="scatterInfo"></span></p>
+    </div>
+    <script id="laneScatterData" type="application/json"><%- JSON.stringify(typeof laneScatter !== 'undefined' ? laneScatter : {}).replace(/</g, '\\u003c') %></script>
+    <%- include('../partials/race-charts-css') %>
 
     <!-- ── Advanced stats (per-pilot deep dive + head-to-head) ── -->
     <div class="results-panel" id="tab-advanced">
       <div class="adv-controls">
         <label>
-          <%= t('results.equipo_piloto') %>
+          <span data-help="<%= t('client.help.r_adv_entidad') %>"><%= t('results.equipo_piloto') %></span>
           <select id="advEntity" class="prog-select"></select>
         </label>
         <label>
-          <%= t('results.comparar_con') %>
+          <span data-help="<%= t('client.help.r_adv_comparar') %>"><%= t('results.comparar_con') %></span>
           <select id="advCompare" class="prog-select">
             <option value=""><%= t('results.sin_comparar') %></option>
           </select>
         </label>
-        <label style="cursor:pointer; user-select:none">
+        <label style="cursor:pointer; user-select:none" data-help="<%= t('client.help.con_salidas') %>">
           <input type="checkbox" id="advIncludeOutliers"> <%= t('results.con_salidas_pit_stops') %>
         </label>
       </div>
@@ -1232,7 +1244,8 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
         // Tarjeta de una sola métrica en modo COMPARACIÓN: valor de A (dorado) vs
         // valor de B (azul) y la Δ coloreada desde la óptica de A (verde = A mejor).
         // cmp: 'higher' (más es mejor), 'lower'/'lowerMs' (menos es mejor).
-        function cmpCard(label, aDisp, bDisp, cmp, aNum, bNum) {
+        const helpAttr = h => h ? ' data-help="' + String(h).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '"' : '';
+        function cmpCard(label, aDisp, bDisp, cmp, aNum, bNum, help) {
           const an = aNum != null ? aNum : (typeof aDisp === 'number' ? aDisp : null);
           const bn = bNum != null ? bNum : (typeof bDisp === 'number' ? bDisp : null);
           let cls = '', badge = '—';
@@ -1245,7 +1258,7 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
           }
           return `
             <div class="adv-card">
-              <div class="adv-card__label">${label}</div>
+              <div class="adv-card__label"><span${helpAttr(help)}>${label}</span></div>
               <div class="adv-card__cmp">
                 <span class="adv-cmp-a">${aDisp}</span>
                 <span class="adv-cmp-sep">vs</span>
@@ -1268,7 +1281,7 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
           const laneAvg = p => fmtMs(includeOutliers ? p.avgAll : p.avgClean);
           return `
             <div class="adv-card adv-card--wide">
-              <div class="adv-card__label">${I18N.t('client.results.media_por_carril')}</div>
+              <div class="adv-card__label"><span${helpAttr(I18N.t('client.help.r_adv_media_carril'))}>${I18N.t('client.results.media_por_carril')}</span></div>
               <div class="adv-manga-chart"><canvas id="advMangaChart"></canvas></div>
               <div class="adv-mangas">
                 ${(a.perLane || []).map(p => {
@@ -1294,28 +1307,28 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
           if (!b) {
             panels.innerHTML = `
               <div class="adv-card">
-                <div class="adv-card__label">${I18N.t('client.results.total_vueltas')}</div>
+                <div class="adv-card__label"><span${helpAttr(I18N.t('client.help.r_adv_total'))}>${I18N.t('client.results.total_vueltas')}</span></div>
                 <div class="adv-card__big">${a.totalLaps}</div>
                 <div class="adv-card__hint">${I18N.t('client.results.n_limpias', { n: a.cleanLaps })}</div>
               </div>
               <div class="adv-card">
-                <div class="adv-card__label">${I18N.t('client.results.mejor_vuelta')}</div>
+                <div class="adv-card__label"><span${helpAttr(I18N.t('client.help.mejor'))}>${I18N.t('client.results.mejor_vuelta')}</span></div>
                 <div class="adv-card__big">${fmtMs(a.bestMs)}</div>
               </div>
               <div class="adv-card">
-                <div class="adv-card__label">${includeOutliers ? I18N.t('client.results.media_con_salidas') : I18N.t('client.results.media_limpia')}</div>
+                <div class="adv-card__label"><span${helpAttr(I18N.t('client.help.media'))}>${includeOutliers ? I18N.t('client.results.media_con_salidas') : I18N.t('client.results.media_limpia')}</span></div>
                 <div class="adv-card__big">${fmtMs(avg)}</div>
               </div>
               <div class="adv-card">
-                <div class="adv-card__label">${I18N.t('client.results.delta_consistencia')}</div>
+                <div class="adv-card__label"><span${helpAttr(I18N.t('client.help.delta'))}>${I18N.t('client.results.delta_consistencia')}</span></div>
                 <div class="adv-card__big">${delta != null ? '+' + fmtSec(delta) : '—'}</div>
               </div>
               <div class="adv-card">
-                <div class="adv-card__label">${I18N.t('client.results.salidas_pits')}</div>
+                <div class="adv-card__label"><span${helpAttr(I18N.t('client.help.salidas_pits'))}>${I18N.t('client.results.salidas_pits')}</span></div>
                 <div class="adv-card__big">${a.exitCount} · ${a.pitStopCount}</div>
               </div>
               <div class="adv-card">
-                <div class="adv-card__label">${I18N.t('client.results.tiempo_perdido')}</div>
+                <div class="adv-card__label"><span${helpAttr(I18N.t('client.help.perdido'))}>${I18N.t('client.results.tiempo_perdido')}</span></div>
                 <div class="adv-card__big">${fmtSec(a.lostMs)}</div>
                 <div class="adv-card__hint">${I18N.t('client.results.aprox_vueltas', { n: String(a.lostLapsEquiv).replace('.', ',') })}</div>
               </div>
@@ -1327,13 +1340,13 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
           const avgB   = getStat(b, 'avg');
           const deltaB = getStat(b, 'delta');
           panels.innerHTML =
-            cmpCard(I18N.t('client.results.total_vueltas'), a.totalLaps, b.totalLaps, 'higher', a.totalLaps, b.totalLaps) +
-            cmpCard(I18N.t('client.results.mejor_vuelta'), fmtMs(a.bestMs), fmtMs(b.bestMs), 'lowerMs', a.bestMs, b.bestMs) +
-            cmpCard(includeOutliers ? I18N.t('client.results.media_con_salidas') : I18N.t('client.results.media_limpia'), fmtMs(avg), fmtMs(avgB), 'lowerMs', avg, avgB) +
-            cmpCard(I18N.t('client.results.delta_consistencia'), delta != null ? '+' + fmtSec(delta) : '—', deltaB != null ? '+' + fmtSec(deltaB) : '—', 'lowerMs', delta, deltaB) +
-            cmpCard(I18N.t('client.results.salidas'), a.exitCount, b.exitCount, 'lower', a.exitCount, b.exitCount) +
-            cmpCard(I18N.t('client.results.pit_stops'), a.pitStopCount, b.pitStopCount, 'lower', a.pitStopCount, b.pitStopCount) +
-            cmpCard(I18N.t('client.results.tiempo_perdido'), fmtSec(a.lostMs), fmtSec(b.lostMs), 'lowerMs', a.lostMs, b.lostMs) +
+            cmpCard(I18N.t('client.results.total_vueltas'), a.totalLaps, b.totalLaps, 'higher', a.totalLaps, b.totalLaps, I18N.t('client.help.r_adv_total')) +
+            cmpCard(I18N.t('client.results.mejor_vuelta'), fmtMs(a.bestMs), fmtMs(b.bestMs), 'lowerMs', a.bestMs, b.bestMs, I18N.t('client.help.mejor')) +
+            cmpCard(includeOutliers ? I18N.t('client.results.media_con_salidas') : I18N.t('client.results.media_limpia'), fmtMs(avg), fmtMs(avgB), 'lowerMs', avg, avgB, I18N.t('client.help.media')) +
+            cmpCard(I18N.t('client.results.delta_consistencia'), delta != null ? '+' + fmtSec(delta) : '—', deltaB != null ? '+' + fmtSec(deltaB) : '—', 'lowerMs', delta, deltaB, I18N.t('client.help.delta')) +
+            cmpCard(I18N.t('client.results.salidas'), a.exitCount, b.exitCount, 'lower', a.exitCount, b.exitCount, I18N.t('client.help.r_salidas_vueltas')) +
+            cmpCard(I18N.t('client.results.pit_stops'), a.pitStopCount, b.pitStopCount, 'lower', a.pitStopCount, b.pitStopCount, I18N.t('client.help.pits')) +
+            cmpCard(I18N.t('client.results.tiempo_perdido'), fmtSec(a.lostMs), fmtSec(b.lostMs), 'lowerMs', a.lostMs, b.lostMs, I18N.t('client.help.perdido')) +
             wideCard(a, b);
         }
 
@@ -1442,6 +1455,9 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
      línea, las gráficas de resultados no salían. Es el mismo fichero que ya usa
      live-stats. -->
 <script src="/js/chart.umd.min.js"></script>
+<script src="/js/gap-by-manga.js"></script>
+<script src="/js/lane-scatter.js"></script>
+<script src="/js/help-tips.js"></script>
 <script>
   (function() {
     // Datos vuelta-a-vuelta: pueden ser muy grandes (carreras de 24h ≈ 12 MB).
@@ -1786,220 +1802,43 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
     });
   })();
 
-  // ── Gap-to-leader chart ────────────────────────────────────────────────
-  // Vueltas que cada equipo lleva por detrás del líder, por tiempo de carrera.
-  (function() {
-    const data   = JSON.parse(document.getElementById('gapData').textContent || '{}');
-    const canvas = document.getElementById('gapChart');
-    if (!canvas) return;
-    const PALETTE = ['#1F6FEB','#F6C90E','#2DA44E','#FB6A6B','#A371F7','#16BDCA','#F97316','#E63946','#FBBF24','#34D399','#FF6B9D','#56D4DD'];
-    let chart = null, built = false, maxManga = 1;
-    const fromSel  = document.getElementById('gapFrom');
-    const toSel    = document.getElementById('gapTo');
-    const resetBtn = document.getElementById('gapReset');
-
-    function fillSelects() {
-      if (!fromSel || !toSel || fromSel.options.length) return;
-      for (let i = 1; i <= maxManga; i++) {
-        fromSel.add(new Option('M' + i, i));
-        toSel.add(new Option('M' + i, i));
-      }
-      fromSel.value = '1';
-      toSel.value   = String(maxManga);
-    }
-
-    // Reescala el eje Y a lo VISIBLE: rango de mangas seleccionado + equipos NO
-    // ocultados con la leyenda. Usa min "duro" para que el eje también ENCOJA
-    // (suggestedMin solo expandía, por eso al quitar equipos no se reajustaba).
-    function rescaleY() {
-      if (!chart) return;
-      const from = parseInt(fromSel?.value, 10) || 1;
-      const to   = parseInt(toSel?.value, 10)   || maxManga;
-      let minGap = 0;
-      chart.data.datasets.forEach((ds, i) => {
-        if (chart.getDatasetMeta(i).hidden) return;   // equipo oculto por la leyenda
-        (ds.data || []).forEach(p => { if (p.x >= from && p.x <= to && p.y < minGap) minGap = p.y; });
-      });
-      chart.options.scales.y.min = Math.min(-1, Math.floor(minGap) - 1);
-      chart.update();
-    }
-
-    // Zoom: limita el rango de mangas (eje X) y reescala el eje Y a lo visible.
-    function applyRange() {
-      if (!chart) return;
-      let from = parseInt(fromSel?.value, 10) || 1;
-      let to   = parseInt(toSel?.value, 10)   || maxManga;
-      if (from > to) { const t = from; from = to; to = t; if (fromSel) fromSel.value = String(from); if (toSel) toSel.value = String(to); }
-      chart.options.scales.x.min = from;
-      chart.options.scales.x.max = to;
-      rescaleY();
-    }
-
-    function build() {
-      const entries = Object.entries(data);
-      if (entries.length === 0) return;
-      maxManga = 1; let minGap = 0;
-      entries.forEach(([, e]) => (e.points || []).forEach(p => { if (p.y < minGap) minGap = p.y; if (p.x > maxManga) maxManga = p.x; }));
-      const datasets = entries.map(([key, e], i) => ({
-        label: e.name,
-        data: (e.points || []),   // {x: nº de manga, y: vueltas tras el líder (≤0)}
-        borderColor: e.color || PALETTE[i % PALETTE.length],
-        backgroundColor: (e.color || PALETTE[i % PALETTE.length]) + '22',
-        tension: 0.2, spanGaps: true,
-        pointRadius: 2, pointHoverRadius: 6, borderWidth: 2.5,
-      }));
-      if (chart) chart.destroy();
-      chart = new Chart(canvas, {
-        type: 'line',
-        data: { datasets },
-        options: {
-          responsive: true, maintainAspectRatio: false,
-          interaction: { mode: 'nearest', intersect: false },
-          plugins: {
-            legend: {
-              position: 'right', labels: { color: '#c9d1d9', boxWidth: 14 },
-              // Al ocultar/mostrar un equipo, reescala el eje Y a los visibles.
-              onClick: (e, item, legend) => {
-                const ci = legend.chart;
-                if (ci.getDatasetMeta(item.datasetIndex).hidden) ci.show(item.datasetIndex);
-                else ci.hide(item.datasetIndex);
-                // tras el hide/show (que ya hace su update con animación), reescala
-                setTimeout(rescaleY, 0);
-              }
-            },
-            tooltip: {
-              callbacks: {
-                title: (items) => 'M' + items[0].parsed.x,
-                label: (ctx) => ctx.dataset.label + ': ' + (ctx.parsed.y === 0
-                  ? <%- JSON.stringify(t('common.lider')) %>
-                  : ctx.parsed.y + ' <%= t('common.vueltas') %>'),
-              }
-            }
-          },
-          scales: {
-            x: {
-              type: 'linear',
-              min: 1, max: maxManga,
-              title: { display: true, text: <%- JSON.stringify(t('common.manga')) %>, color: '#8b949e' },
-              ticks: { color: '#8b949e', stepSize: 1, precision: 0, callback: (v) => 'M' + v },
-              grid: { color: '#21262d' },
-            },
-            y: {
-              // Líder en 0 (arriba); el resto NEGATIVO (vueltas perdidas) hacia abajo.
-              // min "duro" para que el eje encoja al quitar equipos/rango.
-              max: 0, min: Math.min(-1, Math.floor(minGap) - 1),
-              title: { display: true, text: <%- JSON.stringify(t('results.vueltas_tras_el_lider')) %>, color: '#8b949e' },
-              // Divisiones del eje Y de 200 en 200.
-              ticks: { color: '#8b949e', precision: 0, stepSize: 200, maxTicksLimit: 30 },
-              grid: { color: '#21262d' },
-            }
-          }
-        }
-      });
-      built = true;
-      fillSelects();
-    }
-
-    fromSel?.addEventListener('change', applyRange);
-    toSel?.addEventListener('change', applyRange);
-    resetBtn?.addEventListener('click', () => {
-      if (fromSel) fromSel.value = '1';
-      if (toSel) toSel.value = String(maxManga);
-      applyRange();
-    });
-
-    document.querySelector('[data-tab="gap"]')?.addEventListener('click', () => {
-      setTimeout(() => { if (!built) build(); else if (chart) chart.resize(); }, 50);
-    });
-  })();
-
-  // ── Gap GRID (rejilla) — filtro entre 2-4 equipos + resaltado de pit-stops ──
+  // ── Gap al líder por manga (gráfica y rejilla): public/js/gap-by-manga.js ──
   (function() {
     const data       = JSON.parse(document.getElementById('gapData').textContent || '{}');
     const mangaTimes = JSON.parse(document.getElementById('mangaTimes')?.textContent || '{}');
-    const table    = document.getElementById('gapgridTable');
-    const chipsBox = document.getElementById('gapgridEntities');
-    if (!table) return;
-    const LBL_TEAM = <%- JSON.stringify(t('common.equipo')) %>;
-    let prevDay = null;
-    function timeHeader(m) {
-      const iso = mangaTimes[m];
-      if (!iso) return '';
-      const d = new Date(iso);
-      if (isNaN(d)) return '';
-      const hhmm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const day  = d.toLocaleDateString();
-      const changed = prevDay !== null && day !== prevDay;
-      prevDay = day;
-      return '<br><span class="gapgrid__time' + (changed ? ' gapgrid__time--newday' : '') + '" title="' + esc(d.toLocaleString()) + '">' + hhmm + '</span>';
-    }
-    const entries  = Object.entries(data);   // [key, {name,color,points:[{x,y,pit}]}]
-    let maxM = 0;
-    const byM = {};
-    entries.forEach(([k, e]) => {
-      byM[k] = {};
-      (e.points || []).forEach(p => { byM[k][p.x] = p; if (p.x > maxM) maxM = p.x; });
+    const gapChart = PWGap.chart({
+      canvas:   document.getElementById('gapChart'),
+      fromSel:  document.getElementById('gapFrom'),
+      toSel:    document.getElementById('gapTo'),
+      resetBtn: document.getElementById('gapReset'),
     });
-    const selected = new Set();
+    gapChart.setData(data);
+    document.querySelector('[data-tab="gap"]')?.addEventListener('click', () => setTimeout(gapChart.show, 50));
 
-    function renderChips() {
-      if (!chipsBox) return;
-      chipsBox.innerHTML = entries.map(([k, e]) =>
-        '<span class="prog-entity-chip' + (selected.has(k) ? ' active' : '') + '" data-k="' + k + '">' +
-          '<span class="prog-entity-chip__dot" style="background:' + (e.color || '#8b949e') + '"></span>' + e.name +
-        '</span>').join('');
-    }
-
-    function esc(s) { return String(s).replace(/"/g, '&quot;'); }
-
-    function build() {
-      prevDay = null;
-      const useSel = selected.size >= 2 && selected.size <= 4;
-      const rows = entries.filter(([k]) => !useSel || selected.has(k));
-      // Referencia por manga = el que MÁS vueltas lleva (y más alto) entre los mostrados.
-      const refByM = {};
-      for (let m = 1; m <= maxM; m++) {
-        let mx = -Infinity;
-        rows.forEach(([k]) => { const p = byM[k][m]; if (p && p.y > mx) mx = p.y; });
-        refByM[m] = (mx === -Infinity) ? undefined : mx;
-      }
-      let minGap = 0;
-      rows.forEach(([k]) => { for (let m = 1; m <= maxM; m++) { const p = byM[k][m]; if (p && refByM[m] !== undefined) { const g = p.y - refByM[m]; if (g < minGap) minGap = g; } } });
-
-      let html = '<thead><tr><th class="gapgrid__name">' + LBL_TEAM + '</th>';
-      for (let m = 1; m <= maxM; m++) html += '<th>M' + m + timeHeader(m) + '</th>';
-      html += '</tr></thead><tbody>';
-      rows.forEach(([k, e]) => {
-        html += '<tr><td class="gapgrid__name" title="' + esc(e.name) + '"><span class="gapgrid__dot" style="background:' + (e.color || '#8b949e') + '"></span>' + e.name + '</td>';
-        for (let m = 1; m <= maxM; m++) {
-          const p = byM[k][m], ref = refByM[m];
-          if (!p || ref === undefined) { html += '<td></td>'; continue; }
-          const g = p.y - ref;
-          let style = '';
-          if (g < 0 && minGap < 0) { const a = Math.min(0.55, (g / minGap) * 0.55); style = 'background:rgba(248,81,73,' + a.toFixed(3) + ')'; }
-          else if (g === 0) { style = 'background:rgba(46,160,67,.18)'; }
-          const isPit = p.pit > 0;
-          const cls = isPit ? ' class="gapgrid--pit"' : '';
-          const tip = isPit ? ' title="' + p.pit + ' pit-stop' + (p.pit > 1 ? 's' : '') + '"' : '';
-          html += '<td' + cls + ' style="' + style + '"' + tip + '>' + g + '</td>';
-        }
-        html += '</tr>';
-      });
-      html += '</tbody>';
-      table.innerHTML = html;
-    }
-
-    chipsBox?.addEventListener('click', e => {
-      const chip = e.target.closest('.prog-entity-chip'); if (!chip) return;
-      const k = chip.dataset.k;
-      if (selected.has(k)) selected.delete(k);
-      else { if (selected.size >= 4) return; selected.add(k); }   // máximo 4
-      renderChips(); build();
+    const gapGrid = PWGap.grid({
+      table:    document.getElementById('gapgridTable'),
+      chipsBox: document.getElementById('gapgridEntities'),
+      modeSel:  document.getElementById('gapgridMode'),
     });
+    gapGrid.setData(data, mangaTimes);
+  })();
 
-    renderChips();
-    build();
-    document.querySelector('[data-tab="gapgrid"]')?.addEventListener('click', () => setTimeout(build, 30));
+  // ── Dispersión por carril: public/js/lane-scatter.js ──
+  (function() {
+    const scatter = PWLaneScatter.mount({
+      canvas:      document.getElementById('scatterChart'),
+      entitySel:   document.getElementById('scatterEntity'),
+      outliersChk: document.getElementById('scatterOutliers'),
+      info:        document.getElementById('scatterInfo'),
+      summary:     document.getElementById('scatterSummary'),
+      laneColors:  <%- JSON.stringify(LANE_COLORS || []) %>,
+    });
+    let loaded = false;
+    document.querySelector('[data-tab="scatter"]')?.addEventListener('click', () => setTimeout(() => {
+      // Se parsea al abrir la pestaña, como la progresión: en una 24 h son cientos de KB.
+      if (!loaded) { loaded = true; scatter.setData(JSON.parse(document.getElementById('laneScatterData').textContent || '{}')); }
+      scatter.show();
+    }, 50));
   })();
 </script>
 

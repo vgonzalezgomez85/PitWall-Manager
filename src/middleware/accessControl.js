@@ -90,7 +90,7 @@ function reqIp(req) {
 // resultados de carreras finalizadas (landing + por carrera, sin corrección).
 function isPublicPath(p) {
   return p === '/' || p === '/race-stats' || p === '/changelog'
-      || /^\/races\/\d+\/live-stats(\.json)?$/.test(p)
+      || /^\/races\/\d+\/live-stats(\.json|\/(lanes|gap|lane-scatter)\.json)?$/.test(p)
       // Clasificación Le Mans (seguimiento en vivo de la carrera): solo lectura.
       || /^\/races\/\d+\/lemans$/.test(p)
       // Pantalla en directo de la pole (cronometraje): solo lectura para
