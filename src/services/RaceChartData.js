@@ -51,7 +51,12 @@ function gapByManga(raceId, { onlyFinished = false } = {}) {
     WHERE l.race_id = ? AND l.is_ghost = 0 AND (l.team_id IS NOT NULL OR l.driver_id IS NOT NULL)
     GROUP BY l.manga_id, key
   `).all(raceId);
-  const g = buildGapByManga({ mangas: mangaSeq(raceId), lapTotals, onlyFinished });
+  const assigned = db.prepare(`
+    SELECT ml.manga_id, CASE WHEN ml.team_id IS NOT NULL THEN 'team_'||ml.team_id ELSE 'driver_'||ml.driver_id END AS key
+    FROM manga_lanes ml JOIN mangas m ON m.id = ml.manga_id
+    WHERE m.race_id = ? AND ml.is_rest = 0 AND (ml.team_id IS NOT NULL OR ml.driver_id IS NOT NULL)
+  `).all(raceId);
+  const g = buildGapByManga({ mangas: mangaSeq(raceId), lapTotals, onlyFinished, assigned });
   const meta = entityMeta(raceId);
   const data = {};
   Object.keys(g.points)
@@ -61,7 +66,7 @@ function gapByManga(raceId, { onlyFinished = false } = {}) {
       return pb[pb.length - 1].y - pa[pa.length - 1].y
           || String(meta[a]?.name || a).localeCompare(String(meta[b]?.name || b));
     })
-    .forEach(k => { data[k] = { name: meta[k]?.name || k, color: meta[k]?.color || null, points: g.points[k] }; });
+    .forEach(k => { data[k] = { name: meta[k]?.name || k, color: meta[k]?.color || null, points: g.points[k], racedPoints: g.racedPoints[k] || [] }; });
   return { data, mangaTimes: g.mangaTimes, maxManga: g.maxManga };
 }
 

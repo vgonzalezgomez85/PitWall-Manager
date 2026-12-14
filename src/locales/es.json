@@ -1026,7 +1026,12 @@
       "vueltas_tras_el_lider": "Vueltas tras el líder",
       "equipo": "Equipo",
       "pits": "Pit-stops en esta manga: {{n}}",
-      "sin_mangas": "Aún no ha terminado ninguna manga."
+      "sin_mangas": "Aún no ha terminado ninguna manga.",
+      "descansos": "Descansos",
+      "con_descansos": "Con descansos",
+      "sin_descansos": "Sin descansos",
+      "mangas_corridas": "Mangas corridas",
+      "manga_corrida_n": "{{n}}ª manga corrida"
     },
     "scatter": {
       "todos": "Todos",
@@ -1089,6 +1094,7 @@
       "grid_salidas": "Salidas de pista en ese carril.",
       "grid_pits": "Paradas en boxes en ese carril.",
       "gap_rango": "Limita la gráfica a ese tramo de mangas.",
+      "gap_descansos": "Con descansos: gap al cierre de cada manga de la carrera; el que descansa se hunde hasta que descansan los demás. Sin descansos: cada equipo se compara a igualdad de mangas corridas (su 1ª con la 1ª de los demás, su 2ª con la 2ª…).",
       "gap_modo": "Al líder: vueltas tras el que más lleva. Al de delante: vueltas tras el que va justo por delante.",
       "gap_chips": "Elige de 2 a 4 para ver el gap solo entre ellos.",
       "disp_entidad": "Resalta las vueltas de un equipo o piloto y deja el resto en gris. Con uno elegido puedes compararlo con hasta 3 rivales.",

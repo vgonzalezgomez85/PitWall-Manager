@@ -26,20 +26,31 @@
   function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
-  function maxMangaOf(data) {
+  function maxMangaOf(data, field) {
     var mx = 0;
     Object.keys(data).forEach(function (k) {
-      (data[k].points || []).forEach(function (p) { if (p.x > mx) mx = p.x; });
+      (data[k][field || 'points'] || []).forEach(function (p) { if (p.x > mx) mx = p.x; });
     });
     return mx;
+  }
+  // «Sin descansos» = racedPoints: eje X en mangas corridas por cada entidad.
+  var RESTS_KEY = 'pw.gap.rests', GRID_RESTS_KEY = 'pw.gapgrid.rests';
+  function loadRaced(key) {
+    try { return localStorage.getItem(key) === 'raced'; } catch (e) { return false; }
+  }
+  function saveRaced(key, raced) {
+    try { localStorage.setItem(key, raced ? 'raced' : 'all'); } catch (e) { /* sin almacenamiento */ }
   }
   // En una 24 h el gap llega a cientos de vueltas: divisiones de 200 en 200.
   // En una carrera corta eso dejaría el eje con una sola marca.
   function yStep(minGap) { return minGap <= -1000 ? 200 : undefined; }
 
   function chart(opts) {
-    var canvas = opts.canvas, fromSel = opts.fromSel, toSel = opts.toSel, resetBtn = opts.resetBtn;
+    var canvas = opts.canvas, fromSel = opts.fromSel, toSel = opts.toSel, resetBtn = opts.resetBtn, restsSel = opts.restsSel;
     var c = null, data = {}, maxManga = 1;
+    var raced = loadRaced(RESTS_KEY);
+    if (restsSel) restsSel.value = raced ? 'raced' : 'all';
+    function xLabel(i) { return raced ? String(i) : 'M' + i; }
     var hidden = new Set();
     var userRange = false;
 
@@ -48,8 +59,8 @@
       var f = parseInt(fromSel.value, 10), t = parseInt(toSel.value, 10);
       fromSel.innerHTML = ''; toSel.innerHTML = '';
       for (var i = 1; i <= maxManga; i++) {
-        fromSel.add(new Option('M' + i, i));
-        toSel.add(new Option('M' + i, i));
+        fromSel.add(new Option(xLabel(i), i));
+        toSel.add(new Option(xLabel(i), i));
       }
       fromSel.value = String(userRange && f >= 1 && f <= maxManga ? f : 1);
       toSel.value   = String(userRange && t >= 1 && t <= maxManga ? t : maxManga);
@@ -84,12 +95,13 @@
     function build() {
       if (typeof Chart === 'undefined' || !canvas) return;
       var keys = Object.keys(data);
-      maxManga = Math.max(1, maxMangaOf(data));
+      var field = raced ? 'racedPoints' : 'points';
+      maxManga = Math.max(1, maxMangaOf(data, field));
       var datasets = keys.map(function (k, i) {
         var e = data[k], col = colorOf(e, i);
         return {
           label: e.name, _key: k,
-          data: e.points || [],
+          data: e[field] || [],
           borderColor: col, backgroundColor: col + '22',
           tension: 0.2, spanGaps: true,
           pointRadius: maxManga > 1 ? 2 : 4, pointHoverRadius: 6, borderWidth: 2.5,
@@ -116,11 +128,14 @@
             },
             tooltip: {
               callbacks: {
-                title: function (items) { return 'M' + items[0].parsed.x; },
+                title: function (items) {
+                  return raced ? I18N.t('client.gap.manga_corrida_n', { n: items[0].parsed.x }) : 'M' + items[0].parsed.x;
+                },
                 label: function (ctx) {
                   return ctx.dataset.label + ': ' + (ctx.parsed.y === 0
                     ? I18N.t('client.gap.lider')
-                    : I18N.t('client.gap.n_vueltas', { n: ctx.parsed.y }));
+                    : I18N.t('client.gap.n_vueltas', { n: ctx.parsed.y }))
+                    + (raced && ctx.raw && ctx.raw.m ? ' (M' + ctx.raw.m + ')' : '');
                 }
               }
             }
@@ -128,8 +143,8 @@
           scales: {
             x: {
               type: 'linear', min: 1, max: Math.max(2, maxManga),
-              title: { display: true, text: I18N.t('client.gap.manga'), color: '#8b949e' },
-              ticks: { color: '#8b949e', stepSize: 1, precision: 0, callback: function (v) { return 'M' + v; } },
+              title: { display: true, text: raced ? I18N.t('client.gap.mangas_corridas') : I18N.t('client.gap.manga'), color: '#8b949e' },
+              ticks: { color: '#8b949e', stepSize: 1, precision: 0, callback: xLabel },
               grid: { color: '#21262d' },
             },
             y: {
@@ -148,6 +163,12 @@
 
     if (fromSel) fromSel.addEventListener('change', function () { userRange = true; applyRange(); });
     if (toSel)   toSel.addEventListener('change',   function () { userRange = true; applyRange(); });
+    if (restsSel) restsSel.addEventListener('change', function () {
+      raced = restsSel.value === 'raced';
+      saveRaced(RESTS_KEY, raced);
+      userRange = false;
+      if (c) build();
+    });
     if (resetBtn) resetBtn.addEventListener('click', function () {
       userRange = false;
       if (fromSel) fromSel.value = '1';
@@ -166,11 +187,14 @@
   // Rejilla: una fila por entidad, una columna por manga. Con 2–4 elegidas, el
   // gap es ENTRE ellas. Modo `leader` = vueltas tras el que más lleva; `ahead` =
   // tras el inmediatamente anterior (en vueltas) al cierre de esa manga.
+  // Sin descansos, cada columna es la k-ésima manga corrida de cada entidad.
   function grid(opts) {
-    var table = opts.table, chipsBox = opts.chipsBox, modeSel = opts.modeSel;
+    var table = opts.table, chipsBox = opts.chipsBox, modeSel = opts.modeSel, restsSel = opts.restsSel;
     var data = {}, mangaTimes = {}, maxM = 0, byM = {};
     var selected = new Set();
     var mode = (modeSel && modeSel.value) || 'leader';
+    var raced = loadRaced(GRID_RESTS_KEY);
+    if (restsSel) restsSel.value = raced ? 'raced' : 'all';
 
     function timeHeader(m, state) {
       var iso = mangaTimes[m];
@@ -188,7 +212,7 @@
       maxM = 0; byM = {};
       Object.keys(data).forEach(function (k) {
         byM[k] = {};
-        (data[k].points || []).forEach(function (p) { byM[k][p.x] = p; if (p.x > maxM) maxM = p.x; });
+        (data[k][raced ? 'racedPoints' : 'points'] || []).forEach(function (p) { byM[k][p.x] = p; if (p.x > maxM) maxM = p.x; });
       });
       Array.from(selected).forEach(function (k) { if (!data[k]) selected.delete(k); });
     }
@@ -227,7 +251,11 @@
       }
       var state = { prevDay: null };
       var html = '<thead><tr><th class="gapgrid__name">' + esc(I18N.t('client.gap.equipo')) + '</th>';
-      for (var mm = 1; mm <= maxM; mm++) html += '<th>M' + mm + timeHeader(mm, state) + '</th>';
+      for (var mm = 1; mm <= maxM; mm++) {
+        html += raced
+          ? '<th title="' + esc(I18N.t('client.gap.manga_corrida_n', { n: mm })) + '">' + mm + '</th>'
+          : '<th>M' + mm + timeHeader(mm, state) + '</th>';
+      }
       html += '</tr></thead><tbody>';
       rows.forEach(function (k) {
         var e = data[k], idx = keys.indexOf(k);
@@ -239,7 +267,10 @@
           if (g2 < 0 && minGap < 0) style = 'background:rgba(248,81,73,' + Math.min(0.55, (g2 / minGap) * 0.55).toFixed(3) + ')';
           else if (g2 === 0) style = 'background:rgba(46,160,67,.18)';
           var isPit = p.pit > 0;
-          var tip = isPit ? ' title="' + esc(I18N.t('client.gap.pits', { n: p.pit })) + '"' : '';
+          var tips = [];
+          if (raced && p.m) tips.push('M' + p.m);
+          if (isPit) tips.push(I18N.t('client.gap.pits', { n: p.pit }));
+          var tip = tips.length ? ' title="' + esc(tips.join(' · ')) + '"' : '';
           html += '<td' + (isPit ? ' class="gapgrid--pit"' : '') + ' style="' + style + '"' + tip + '>' + g2 + '</td>';
         }
         html += '</tr>';
@@ -255,6 +286,11 @@
       renderChips(); build();
     });
     if (modeSel) modeSel.addEventListener('change', function () { mode = modeSel.value; build(); });
+    if (restsSel) restsSel.addEventListener('change', function () {
+      raced = restsSel.value === 'raced';
+      saveRaced(GRID_RESTS_KEY, raced);
+      index(); build();
+    });
 
     return {
       setData: function (d, times) {

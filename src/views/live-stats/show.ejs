@@ -215,6 +215,10 @@
     <div class="ls-bar__controls" style="margin-bottom:.6rem">
       <select id="lsGapFrom" class="ls-select" data-help="<%= t('client.help.gap_rango') %>"></select>
       <select id="lsGapTo" class="ls-select" data-help="<%= t('client.help.gap_rango') %>"></select>
+      <select id="lsGapRests" class="ls-select" data-help="<%= t('client.help.gap_descansos') %>">
+        <option value="all"><%= t('client.gap.con_descansos') %></option>
+        <option value="raced"><%= t('client.gap.sin_descansos') %></option>
+      </select>
       <button type="button" id="lsGapReset" class="ls-btn">↺ <%= t('client.common.todas') %></button>
     </div>
     <div class="ls-gap-chart-wrap"><canvas id="lsGapChart"></canvas></div>
@@ -225,6 +229,10 @@
       <select id="lsGapGridMode" class="ls-select" data-help="<%= t('client.help.gap_modo') %>">
         <option value="leader"><%= t('results.gap_modo') %>: <%= t('results.gap_modo_lider') %></option>
         <option value="ahead"><%= t('results.gap_modo') %>: <%= t('results.gap_modo_delante') %></option>
+      </select>
+      <select id="lsGapGridRests" class="ls-select" data-help="<%= t('client.help.gap_descansos') %>">
+        <option value="all"><%= t('client.gap.con_descansos') %></option>
+        <option value="raced"><%= t('client.gap.sin_descansos') %></option>
       </select>
     </div>
     <p class="ls-proj-hint" style="margin:.2rem 0 .3rem"><span data-help="<%= t('client.help.gap_chips') %>"><%= t('results.comparar_equipos_elige_2_4_vacio_todos_vs_lider') %></span></p>
@@ -970,10 +978,10 @@
   // Se piden al abrir su pestaña y, si se ha abierto, al acabar cada manga o
   // corregir vueltas: recorren toda la carrera, no van en el refresco por vuelta.
   const gapChart = PWGap.chart({
-    canvas: $('lsGapChart'), fromSel: $('lsGapFrom'), toSel: $('lsGapTo'), resetBtn: $('lsGapReset'),
+    canvas: $('lsGapChart'), fromSel: $('lsGapFrom'), toSel: $('lsGapTo'), resetBtn: $('lsGapReset'), restsSel: $('lsGapRests'),
     legendPosition: window.matchMedia('(max-width: 640px)').matches ? 'bottom' : 'right',
   });
-  const gapGrid = PWGap.grid({ table: $('lsGapGridTable'), chipsBox: $('lsGapGridEntities'), modeSel: $('lsGapGridMode') });
+  const gapGrid = PWGap.grid({ table: $('lsGapGridTable'), chipsBox: $('lsGapGridEntities'), modeSel: $('lsGapGridMode'), restsSel: $('lsGapGridRests') });
   const lsScatter = PWLaneScatter.mount({
     canvas: $('lsScatterChart'), entitySel: $('lsScatterEntity'), outliersChk: $('lsScatterOutliers'),
     rivalSels: [$('lsScatterRival1'), $('lsScatterRival2'), $('lsScatterRival3')],

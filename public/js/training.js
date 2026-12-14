@@ -233,20 +233,30 @@ function renderLapList(laps, count, bestMs, top) {
 
 // ── Gráfico de ritmo ─────────────────────────────────────────────────────────
 // Línea de tiempos de vuelta (arriba = más rápido), con la mejor y la media de
-// referencia. El eje se recorta a mediana × 1,6 para que una salida de pista
-// no aplaste el resto de la línea.
+// referencia. La escala sale solo de las vueltas normales: tope = mediana + 3σ
+// robusta (1,4826·MAD), como mucho mediana × 1,15. Con mediana × 1,6 una salida de
+// pista dejaba 7 s de eje para vueltas que se mueven en décimas y la línea salía
+// plana; ahora esas vueltas caen al fondo con una marca ▼ y no cuentan en la media.
+const PACE_SIGMAS = 3, PACE_MAX_FACTOR = 1.15, PACE_MIN_SPREAD_MS = 150;
 function paceSeries(st) {
   const pace = (st && Array.isArray(st.pace) && st.pace.length) ? st.pace
              : (st && Array.isArray(st.laps) ? [...st.laps].reverse() : []);
   return pace;
 }
+function medianOf(sorted) {
+  const n = sorted.length, h = n >> 1;
+  return n % 2 ? sorted[h] : (sorted[h - 1] + sorted[h]) / 2;
+}
 function paceScale(pace) {
   const sorted = [...pace].sort((a, b) => a - b);
-  const med = sorted[Math.floor(sorted.length / 2)];
-  const lo = sorted[0];
-  const hi = Math.min(sorted[sorted.length - 1], med * 1.6);
+  const med = medianOf(sorted);
+  const mad = medianOf(sorted.map(v => Math.abs(v - med)).sort((a, b) => a - b));
+  const cap = Math.min(med * PACE_MAX_FACTOR, med + Math.max(PACE_SIGMAS * 1.4826 * mad, PACE_MIN_SPREAD_MS));
+  const normal = sorted.filter(v => v <= cap);
+  const lo = normal[0], hi = normal[normal.length - 1];
   const pad = Math.max((hi - lo) * 0.12, 30);
-  return { lo: lo - pad, hi: hi + pad };
+  const avg = normal.reduce((a, v) => a + v, 0) / normal.length;
+  return { lo: lo - pad, hi: hi + pad, cap, avg };
 }
 function drawPace(laneNum) {
   const box = document.getElementById(`tr-pace-${laneNum}`);
@@ -256,28 +266,36 @@ function drawPace(laneNum) {
   const pace = paceSeries(st);
   box._series = pace;
   const empty = box.querySelector('.tr-pace__empty');
+  let marks = box.querySelector('.tr-pace__marks');
   if (pace.length < 2) {
     svg.innerHTML = '';
+    if (marks) marks.innerHTML = '';
     if (!empty) box.insertAdjacentHTML('beforeend', `<div class="tr-pace__empty">${TXT.noPace}</div>`);
     return;
   }
   if (empty) empty.remove();
-  const { lo, hi } = paceScale(pace);
+  const { lo, hi, cap, avg } = paceScale(pace);
   box._scale = { lo, hi };
   const n = pace.length;
   const x = (i) => (n === 1 ? 50 : (i / (n - 1)) * 100);
   const y = (ms) => {
+    if (ms > cap) return 100;
     const v = Math.min(Math.max(ms, lo), hi);
     return 6 + ((v - lo) / (hi - lo)) * 88;   // más lento = más abajo
   };
   const pts = pace.map((ms, i) => `${x(i).toFixed(2)},${y(ms).toFixed(2)}`).join(' ');
-  const best = st.bestMs, avg = st.avgMs;
+  const best = st.bestMs;
   let h = `<polygon class="tr-pace__area" points="0,100 ${pts} 100,100"></polygon>`;
-  if (avg != null) h += `<line class="tr-pace__avg" x1="0" x2="100" y1="${y(avg)}" y2="${y(avg)}"></line>`;
-  if (best != null) h += `<line class="tr-pace__best" x1="0" x2="100" y1="${y(best)}" y2="${y(best)}"></line>`;
+  h += `<line class="tr-pace__avg" x1="0" x2="100" y1="${y(avg)}" y2="${y(avg)}"></line>`;
+  if (best != null && best <= cap) h += `<line class="tr-pace__best" x1="0" x2="100" y1="${y(best)}" y2="${y(best)}"></line>`;
   h += `<polyline class="tr-pace__line" points="${pts}"></polyline>`;
   h += `<line class="tr-pace__cursor" x1="0" x2="0" y1="0" y2="100" visibility="hidden"></line>`;
   svg.innerHTML = h;
+  if (!marks) {
+    svg.insertAdjacentHTML('afterend', '<div class="tr-pace__marks" aria-hidden="true"></div>');
+    marks = box.querySelector('.tr-pace__marks');
+  }
+  marks.innerHTML = pace.map((ms, i) => (ms > cap ? `<i style="left:${x(i).toFixed(2)}%"></i>` : '')).join('');
   if (box._hoverIdx != null) showPaceAt(box, laneNum, box._hoverIdx);
 }
 function showPaceAt(box, laneNum, idx) {

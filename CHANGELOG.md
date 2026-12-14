@@ -13,6 +13,14 @@ sección que toque: **Añadido** (nuevo), **Mejorado** (existente a mejor),
 
 ---
 
+## [1.79.0] — 2026-12-14
+
+### Añadido
+- **Gap al líder con o sin descansos** (gráfica y rejilla, en Resultados y en las estadísticas en vivo): selector «Descansos». *Con descansos* es lo de siempre, el gap al cierre de cada manga, donde el equipo que descansa se hunde hasta que descansan los demás. *Sin descansos* compara a igualdad de mangas corridas: el punto (o columna) k es cada equipo tras su k-ésima manga corrida frente al mejor tras la suya; al pasar el ratón sale la manga real. Una manga con carril asignado y sin vueltas (avería) cuenta como corrida. Si todos corren las mismas mangas, el último punto es el gap final real. Cada una recuerda su elección.
+
+### Mejorado
+- **Gráfico de ritmo de los entrenos**: la escala sale solo de las vueltas normales del carril (mediana + 3σ robusta, como mucho mediana × 1,15). Antes llegaba a mediana × 1,6 y una salida de pista dejaba varios segundos de eje para vueltas que se mueven en décimas: la línea quedaba plana. Ahora esas vueltas caen al fondo con una marca ▼ (el tiempo real sigue en la ayuda al pasar el ratón) y la línea de media es la de las vueltas normales.
+
 ## [1.78.0] — 2026-12-14
 
 ### Mejorado

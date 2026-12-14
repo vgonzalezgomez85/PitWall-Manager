@@ -1333,7 +1333,7 @@ class SessionController {
 
     // Mangas asignadas (a correr) por entidad → para saber cuántas le quedan.
     const assignedRows = db.prepare(`
-      SELECT CASE WHEN ml.team_id IS NOT NULL THEN 'team_'||ml.team_id ELSE 'driver_'||ml.driver_id END AS k
+      SELECT ml.manga_id, CASE WHEN ml.team_id IS NOT NULL THEN 'team_'||ml.team_id ELSE 'driver_'||ml.driver_id END AS k
       FROM manga_lanes ml JOIN mangas m ON m.id = ml.manga_id
       WHERE m.race_id = ? AND ml.is_rest = 0 AND (ml.team_id IS NOT NULL OR ml.driver_id IS NOT NULL)
     `).all(race.id);
@@ -1388,6 +1388,7 @@ class SessionController {
       mangas: mangaSeq,
       lapTotals: lapTotalsByManga.map(r => ({ manga_id: r.manga_id, key: entityKeyOf(r), laps: r.laps, pits: r.pits })),
       entityKeys,
+      assigned: assignedRows.map(r => ({ manga_id: r.manga_id, key: r.k })),
     });
     const mangaTimes = gap.mangaTimes;
 
@@ -1396,7 +1397,7 @@ class SessionController {
     results.forEach(r => {
       const k = `${r.entity_type}_${r.entity_id}`;
       positionData[k] = { name: r.entity_name, color: r.color, points: positionPoints[k] };
-      gapData[k]      = { name: r.entity_name, color: r.color, points: gap.points[k] || [] };
+      gapData[k]      = { name: r.entity_name, color: r.color, points: gap.points[k] || [], racedPoints: gap.racedPoints[k] || [] };
     });
 
     // ── Advanced stats por entidad (race-wide) ────────────────────────────

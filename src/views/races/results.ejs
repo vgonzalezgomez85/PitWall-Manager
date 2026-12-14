@@ -1105,6 +1105,13 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
           <select id="gapTo" class="prog-select"></select>
         </div>
         <div class="prog-control">
+          <label for="gapRests"><span data-help="<%= t('client.help.gap_descansos') %>"><%= t('client.gap.descansos') %></span></label>
+          <select id="gapRests" class="prog-select">
+            <option value="all"><%= t('client.gap.con_descansos') %></option>
+            <option value="raced"><%= t('client.gap.sin_descansos') %></option>
+          </select>
+        </div>
+        <div class="prog-control">
           <label>&nbsp;</label>
           <button type="button" id="gapReset" class="prog-subtab">↺ <%= t('client.common.todas') %></button>
         </div>
@@ -1126,6 +1133,13 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
         <select id="gapgridMode" class="prog-select">
           <option value="leader"><%= t('results.gap_modo_lider') %></option>
           <option value="ahead"><%= t('results.gap_modo_delante') %></option>
+        </select>
+      </div>
+      <div class="prog-control">
+        <label for="gapgridRests"><span data-help="<%= t('client.help.gap_descansos') %>"><%= t('client.gap.descansos') %></span></label>
+        <select id="gapgridRests" class="prog-select">
+          <option value="all"><%= t('client.gap.con_descansos') %></option>
+          <option value="raced"><%= t('client.gap.sin_descansos') %></option>
         </select>
       </div>
       <div class="prog-control prog-control--wide">
@@ -1828,6 +1842,7 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
       fromSel:  document.getElementById('gapFrom'),
       toSel:    document.getElementById('gapTo'),
       resetBtn: document.getElementById('gapReset'),
+      restsSel: document.getElementById('gapRests'),
     });
     gapChart.setData(data);
     document.querySelector('[data-tab="gap"]')?.addEventListener('click', () => setTimeout(gapChart.show, 50));
@@ -1836,6 +1851,7 @@ thead .matrix-occ--group-start { box-shadow: inset 2px 0 0 #484f58; }
       table:    document.getElementById('gapgridTable'),
       chipsBox: document.getElementById('gapgridEntities'),
       modeSel:  document.getElementById('gapgridMode'),
+      restsSel: document.getElementById('gapgridRests'),
     });
     gapGrid.setData(data, mangaTimes);
   })();

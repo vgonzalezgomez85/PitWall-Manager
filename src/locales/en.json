@@ -1026,7 +1026,12 @@
       "vueltas_tras_el_lider": "Laps behind the leader",
       "equipo": "Team",
       "pits": "Pit stops in this heat: {{n}}",
-      "sin_mangas": "No heat has finished yet."
+      "sin_mangas": "No heat has finished yet.",
+      "descansos": "Rests",
+      "con_descansos": "With rests",
+      "sin_descansos": "Without rests",
+      "mangas_corridas": "Heats raced",
+      "manga_corrida_n": "Heat no. {{n}} raced"
     },
     "scatter": {
       "todos": "All",
@@ -1089,6 +1094,7 @@
       "grid_salidas": "Offs in that lane.",
       "grid_pits": "Pit stops in that lane.",
       "gap_rango": "Limits the chart to that range of heats.",
+      "gap_descansos": "With rests: gap at the end of each heat of the race; whoever rests drops until the others rest too. Without rests: each team is compared after the same number of heats raced (its 1st with the others' 1st, its 2nd with their 2nd…).",
       "gap_modo": "To the leader: laps behind whoever has the most. To the car ahead: laps behind the one just in front.",
       "gap_chips": "Pick 2 to 4 to see the gap between them only.",
       "disp_entidad": "Highlights the laps of a team or driver and greys out the rest. With one picked you can compare it with up to 3 rivals.",

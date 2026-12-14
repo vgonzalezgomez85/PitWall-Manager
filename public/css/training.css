@@ -257,6 +257,12 @@
 .tr-pace__best { stroke: var(--tr-green); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; opacity: .7; }
 .tr-pace__avg  { stroke: #9ca3af; stroke-width: 1; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; opacity: .5; }
 .tr-pace__cursor { stroke: rgba(255,255,255,.45); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.tr-pace__marks { position: absolute; inset: 0; pointer-events: none; }
+.tr-pace__marks i {
+  position: absolute; bottom: 1px; transform: translateX(-50%);
+  width: 0; height: 0; border: 4px solid transparent; border-bottom: 0;
+  border-top: 6px solid var(--tr-red, #f85149);
+}
 .tr-pace__dot { fill: #fff; stroke: var(--card-color, #58a6ff); stroke-width: 2; vector-effect: non-scaling-stroke; }
 
 /* Destellos */
