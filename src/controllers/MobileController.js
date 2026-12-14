@@ -566,6 +566,23 @@ const MobileController = {
   // GET /api/mobile/races/:id/results
   //
   // Aggregated final standings for a past race.
+  // GET /api/mobile/races/:id/results/xlsx
+  //
+  // El Excel comparativa de una carrera terminada, para el histórico de la app.
+  // Es el mismo de /races/:id/results/xlsx, pero esa ruta es de la web y el
+  // control de acceso por IP se la cierra al móvil (403); la API móvil está
+  // exenta. Solo de carreras terminadas: es lo que guarda la app.
+  racesResultsXlsx(req, res) {
+    const race = Race.findById(req.params.id);
+    if (!race) return res.status(404).json({ error: 'race_not_found' });
+    if (race.status !== 'finished' && !race.finished_at) {
+      return res.status(409).json({ error: 'race_not_finished' });
+    }
+    // Perezoso, como LapController: SessionController arrastra medio servidor.
+    const SessionController = require('./SessionController');
+    return SessionController.excel(req, res);
+  },
+
   racesResults(req, res) {
     const snapshot = MobileController.buildStatsSnapshot(req.params.id);
     if (!snapshot) return res.status(404).json({ error: 'race_not_found' });
@@ -636,8 +653,9 @@ const MobileController = {
       standings,
       // Ruta relativa al export Excel comparativa. La app móvil la
       // combina con la baseUrl del servidor al que está conectada para
-      // formar la URL completa de descarga.
-      excelPath:   `/races/${race.id}/results/xlsx`,
+      // formar la URL completa de descarga. Va por la API móvil: la de la
+      // web (/races/:id/results/xlsx) la cierra al móvil el control por IP.
+      excelPath:   `/api/mobile/races/${race.id}/results/xlsx`,
     };
 
     _snapshotCache.set(race.id, { ts: Date.now(), mut: Lap.mutationCount, value });

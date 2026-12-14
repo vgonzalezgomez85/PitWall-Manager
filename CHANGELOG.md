@@ -13,6 +13,11 @@ sección que toque: **Añadido** (nuevo), **Mejorado** (existente a mejor),
 
 ---
 
+## [1.76.0] — 2026-12-14
+
+### Añadido
+- **Excel de resultados para PitWall Lap**: nueva ruta `GET /api/mobile/races/:id/results/xlsx`, el mismo Excel comparativa de la web, solo de carreras terminadas. La app lo descargaba de `/races/:id/results/xlsx`, que es de la web, y con el control de acceso por IP activado (lo está por defecto) el móvil recibía un 403 y decía «Excel no disponible» estando conectado. El dossier que recibe la app al acabar la carrera ya apunta a la ruta nueva.
+
 ## [1.75.1] — 2026-12-14
 
 ### Mejorado

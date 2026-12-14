@@ -591,6 +591,7 @@ router.get('/api/mobile/races/current',      MobileController.racesCurrent);
 router.get('/api/mobile/races/active',       MobileController.racesActive);
 router.get('/api/mobile/races',              MobileController.racesList);
 router.get('/api/mobile/races/:id/results',  MobileController.racesResults);
+router.get('/api/mobile/races/:id/results/xlsx', MobileController.racesResultsXlsx);
 router.get('/api/mobile/races/:id/tires',    MobileController.racesTires);
 router.get('/api/mobile/races/:id/tracking', MobileController.racesTracking);
 router.post('/api/mobile/races/:id/tracking', MobileController.racesTracking);
