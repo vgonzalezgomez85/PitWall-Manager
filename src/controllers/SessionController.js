@@ -1706,15 +1706,17 @@ class SessionController {
     };
     const blankExtra = () => Array(xN).fill('');
 
-    const fmtMs = (ms) => {
-      if (ms == null) return '';
-      const s = Math.floor(ms / 1000);
-      const h = Math.floor((ms % 1000) / 10);
-      const m = Math.floor(s / 60);
-      return (m > 0 ? m + ':' : '') + String(s % 60).padStart(m > 0 ? 2 : 1, '0') + '.' + String(h).padStart(2,'0');
-    };
-    const fmtSec = (ms) => ms == null ? '' : (ms / 1000).toFixed(3).replace('.', ',');
-    const fmtPct = (p) => p == null ? '' : p.toFixed(1).replace('.', ',') + '%';
+    // Tiempos, porcentajes y recuentos van como NÚMEROS con formato de celda:
+    // se pueden ordenar y sumar, y el separador decimal lo pone el Excel de
+    // quien lo abre. Lo que acompaña al número («(3)», «(P6)», «★») va en el
+    // formato (`numFmt`), no en el valor.
+    const sec = (ms) => ms == null ? null : Math.round(ms) / 1000;
+    const pct = (p) => p == null ? null : Math.round(p * 10) / 1000;
+    const F_SEC   = '0.000';
+    const F_PCT   = '0.0%';
+    const lit = (s) => '"' + String(s).replace(/"/g, '') + '"';
+    const numLocale = localeFor(req.query.lang || req.lang || 'es');
+    const secText = (ms) => (ms / 1000).toLocaleString(numLocale, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
     // ── Style palette ────────────────────────────────────────────────────────
     const COL = {
@@ -1759,6 +1761,7 @@ class SessionController {
     // cede el event loop y aborta si entretanto ha arrancado una manga.
     await ExportGuard.tick(_exp);
 
+    require('../utils/exceljsFixes');
     const ExcelJS = require('exceljs');
     const wb = new ExcelJS.Workbook();
     wb.creator       = 'PitWall';
@@ -1835,24 +1838,77 @@ class SessionController {
       || compareLastManga(a, b)
       || (a.total_time_ms||Infinity) - (b.total_time_ms||Infinity)
       || (a.best_lap_ms||Infinity) - (b.best_lap_ms||Infinity));
+    // Filas de título que se repiten arriba en cada página impresa, por hoja,
+    // y hojas de tabla plana que llevan autofiltro (desde su cabecera).
+    const printTitles = new Map();
+    const autoFilterFrom = new Map();
+
     const s1 = wb.addWorksheet(req.t('common.clasificacion'));
-    s1.columns = [{ width: 5 }, { width: 30 }, ...extraHead.map(() => ({ width: 18 })),
-                   { width: 14 }, { width: 14 }, { width: 14 }, { width: 10 }];
-    addRaceHeader(s1, 6 + xN);
-    const s1Header = s1.addRow(['#', req.t('tv.piloto_equipo'), ...extraHead, req.t('session.total_vueltas'), req.t('common.mejor_vuelta'), req.t('session.vuelta_media'), req.t('_admin.mangas')]);
-    s1Header.height = 22;
-    s1Header.eachCell(c => Object.assign(c, headerStyle));
-    s1.views = [{ state: 'frozen', ySplit: s1Header.number }];
+    // Puesto dentro de la categoría (sin distinguir mayúsculas: en las
+    // inscripciones conviven «GT3 RESISBARNA» y «GT3 Resisbarna»).
+    const catKey = (r) => String(r.categoria || '').trim().toUpperCase();
+    const posInCat = new Map();
+    if (race.has_categoria) {
+      const seen = new Map();
+      byTotal.forEach(r => {
+        const k = catKey(r);
+        if (!k) return;
+        seen.set(k, (seen.get(k) || 0) + 1);
+        posInCat.set(r, seen.get(k));
+      });
+    }
+    const catHead = race.has_categoria ? [req.t('results.excel_pos_cat')] : [];
+    const cN = catHead.length;
+    const s1Cols = 9 + xN + cN;
+    s1.columns = [{ width: 5 }, { width: 30 }, ...extraHead.map(() => ({ width: 18 })), ...catHead.map(() => ({ width: 9 })),
+                   { width: 10 }, { width: 10 }, { width: 10 }, { width: 12 }, { width: 12 }, { width: 9 }, { width: 9 }];
+    addRaceHeader(s1, s1Cols);
+    const s1Header = s1.addRow(['#', req.t('tv.piloto_equipo'), ...extraHead, ...catHead, req.t('session.total_vueltas'),
+      req.t('results.excel_dif_lider'), req.t('results.excel_dif_anterior'),
+      req.t('common.mejor_vuelta'), req.t('session.vuelta_media'), req.t('_drivers-panel.const'), req.t('_admin.mangas')]);
+    s1Header.height = 30;
+    s1Header.eachCell(c => { Object.assign(c, headerStyle); c.alignment = { ...headerStyle.alignment, wrapText: true }; });
+    s1.views = [{ state: 'frozen', ySplit: s1Header.number, xSplit: 2 }];
+    printTitles.set(s1, [s1Header.number, s1Header.number]);
+    autoFilterFrom.set(s1, s1Header.number);
+    // La consistencia de carrera se calcula más abajo (con la hoja Resultados):
+    // sus celdas se rellenan entonces.
+    const s1ConsCells = [];
+    const raceBest = byTotal.reduce((m, r) => r.best_lap_ms != null && (m == null || r.best_lap_ms < m) ? r.best_lap_ms : m, null);
+    const cLaps = 3 + xN + cN;
+    // Diferencia en vueltas (negativa); «=» si van empatados a vueltas.
+    const F_GAP = '0;-0;"="';
     byTotal.forEach((r, i) => {
-      const row = s1.addRow([i+1, r.entity_name, ...extraVals(r), r.total_laps, fmtMs(r.best_lap_ms), fmtMs(Math.round(r.avg_lap_ms)), r.mangas_raced]);
+      const leader = byTotal[0], prev = byTotal[i - 1];
+      const row = s1.addRow([i+1, r.entity_name, ...extraVals(r), ...(cN ? [posInCat.get(r) || null] : []), r.total_laps,
+        i > 0 ? r.total_laps - leader.total_laps : null,
+        i > 0 ? r.total_laps - prev.total_laps : null,
+        sec(r.best_lap_ms), sec(r.avg_lap_ms), null, r.mangas_raced]);
+      s1ConsCells.push([row.getCell(cLaps + 5), r]);
       const fill = podiumFill(i+1);
       row.eachCell({ includeEmpty: true }, c => {
         c.border = thinBorder;
         if (fill) c.fill = fill;
         if (fill && i < 3) c.font = { bold: true };
       });
-      row.getCell(3 + xN).font = { bold: true };
+      for (let k = cLaps; k <= s1Cols; k++) row.getCell(k).alignment = { horizontal: 'center' };
+      row.getCell(cLaps).font = { bold: true };
+      row.getCell(cLaps + 1).numFmt = F_GAP;
+      row.getCell(cLaps + 2).numFmt = F_GAP;
+      row.getCell(cLaps + 3).numFmt = F_SEC;
+      row.getCell(cLaps + 4).numFmt = F_SEC;
+      row.getCell(cLaps + 5).numFmt = F_PCT;
+      if (cN) {
+        const pc = row.getCell(3 + xN);
+        pc.alignment = { horizontal: 'center' };
+        if (posInCat.get(r) === 1) pc.font = { bold: true, color: { argb: 'FF0969DA' } };
+      }
       if (i % 2 === 1 && !fill) row.eachCell({ includeEmpty: true }, c => c.fill = fillSolid(COL.band));
+      if (raceBest != null && r.best_lap_ms === raceBest) {
+        const bc = row.getCell(cLaps + 3);
+        bc.font = { bold: true, color: { argb: 'FF1A7F37' } };
+        bc.numFmt = F_SEC + lit(' ★');
+      }
     });
 
     // ── Hoja «Por carril» (como la pestaña de Resultados) ───────────────────
@@ -1878,6 +1934,8 @@ class SessionController {
       sLHeader.height = 30;
       sLHeader.eachCell(c => { Object.assign(c, headerStyle); c.alignment = { ...(c.alignment || {}), wrapText: true, horizontal: 'center', vertical: 'middle' }; });
       sL.views = [{ state: 'frozen', ySplit: sLHeader.number, xSplit: 2 }];
+      printTitles.set(sL, [sLHeader.number, sLHeader.number]);
+      autoFilterFrom.set(sL, sLHeader.number);
       const fastest = {};
       perLaneOf.forEach(pls => pls.forEach(pl => {
         if (pl.best_ms != null && (fastest[pl.lane] == null || pl.best_ms < fastest[pl.lane])) fastest[pl.lane] = pl.best_ms;
@@ -1889,7 +1947,8 @@ class SessionController {
         const row = sL.addRow([i + 1, r.entity_name, ...extraVals(r), r.total_laps,
           hasSect ? Settori.fromComa(r.last_manga_coma, per) : '',
           ...lanes.map(l => byLane[l] ? byLane[l].laps : ''),
-          ...lanes.map(l => byLane[l] && byLane[l].best_ms != null ? fmtMs(byLane[l].best_ms) : '')]);
+          ...lanes.map(l => byLane[l] ? sec(byLane[l].best_ms) : null)]);
+        lanes.forEach((l, k) => { row.getCell(5 + xN + lanes.length + k).numFmt = F_SEC; });
         const fill = podiumFill(i + 1);
         row.eachCell({ includeEmpty: true }, c => {
           c.border = thinBorder;
@@ -1918,8 +1977,11 @@ class SessionController {
     s2Header.height = 22;
     s2Header.eachCell(c => Object.assign(c, headerStyle));
     s2.views = [{ state: 'frozen', ySplit: s2Header.number }];
+    printTitles.set(s2, [s2Header.number, s2Header.number]);
+    autoFilterFrom.set(s2, s2Header.number);
     byBest.forEach((r, i) => {
-      const row = s2.addRow([i+1, r.entity_name, ...extraVals(r), fmtMs(r.best_lap_ms), r.total_laps]);
+      const row = s2.addRow([i+1, r.entity_name, ...extraVals(r), sec(r.best_lap_ms), r.total_laps]);
+      row.getCell(3 + xN).numFmt = F_SEC;
       const fill = podiumFill(i+1);
       row.eachCell({ includeEmpty: true }, c => {
         c.border = thinBorder;
@@ -1942,11 +2004,15 @@ class SessionController {
     s3Header.height = 22;
     s3Header.eachCell(c => Object.assign(c, headerStyle));
     s3.views = [{ state: 'frozen', ySplit: s3Header.number }];
+    printTitles.set(s3, [s3Header.number, s3Header.number]);
+    autoFilterFrom.set(s3, s3Header.number);
     aggregate.forEach(r => {
       const perLaneManga = Lap.perLaneMangaByEntity(race.id, r.entity_id, r.entity_type);
       perLaneManga.forEach(pl => {
-        const row = s3.addRow([r.entity_name, pl.lane, pl.manga_number, pl.laps, fmtMs(pl.best_ms), fmtMs(Math.round(pl.avg_ms)), pl.exit_count || 0]);
+        const row = s3.addRow([r.entity_name, pl.lane, pl.manga_number, pl.laps, sec(pl.best_ms), sec(pl.avg_ms), pl.exit_count || 0]);
         row.eachCell(c => c.border = thinBorder);
+        row.getCell(5).numFmt = F_SEC;
+        row.getCell(6).numFmt = F_SEC;
         row.getCell(5).font = { color: { argb: 'FF1A7F37' }, bold: true };
         if (pl.exit_count > 0) row.getCell(7).font = { color: { argb: COL.exit }, bold: true };
       });
@@ -1970,19 +2036,22 @@ class SessionController {
       pHead.height = 22;
       pHead.eachCell(c => Object.assign(c, headerStyle));
       sP.views = [{ state: 'frozen', ySplit: pHead.number }];
-      const fmtDrive = (ms) => {
-        if (!ms) return '';
-        const min = Math.round(ms / 60000);
-        return Math.floor(min / 60) + ':' + String(min % 60).padStart(2, '0');
-      };
+      printTitles.set(sP, [pHead.number, pHead.number]);
+      autoFilterFrom.set(sP, pHead.number);
+      // Duración de Excel (fracción de día), redondeada al minuto.
+      const fmtDrive = (ms) => ms ? Math.round(ms / 60000) / 1440 : null;
       driverStats.teams.forEach(tm => {
         const rows = tm.unassigned ? [...tm.drivers, { ...tm.unassigned, name: req.t('_drivers-panel.sin_fichar') }] : tm.drivers;
         rows.forEach(d => {
           const row = sP.addRow([tm.position, tm.name, d.name, fmtDrive(d.drivingMs), d.mangas || '', d.laps,
-            d.lapsPerHour != null ? Math.round(d.lapsPerHour * 10) / 10 : '', fmtMs(d.bestMs),
-            d.avgMs != null ? fmtMs(Math.round(d.avgMs)) : '', fmtPct(d.consistency), d.exits || 0, d.pits || 0]);
+            d.lapsPerHour != null ? Math.round(d.lapsPerHour * 10) / 10 : null, sec(d.bestMs),
+            sec(d.avgMs), pct(d.consistency), d.exits || 0, d.pits || 0]);
           row.eachCell(c => c.border = thinBorder);
+          row.getCell(4).numFmt = '[h]:mm';
           row.getCell(7).numFmt = '0.0';
+          row.getCell(8).numFmt = F_SEC;
+          row.getCell(9).numFmt = F_SEC;
+          row.getCell(10).numFmt = F_PCT;
           if (!tm.drivers.includes(d)) row.eachCell(c => c.font = { italic: true, color: { argb: 'FF6E7681' } });
         });
       });
@@ -2113,6 +2182,8 @@ class SessionController {
         const cs = stintConsistency(stints ? stints.values() : []);
         r.raceConsistency = cs ? cs.pct : null;
       });
+      const consByKey = new Map(entityData.map(r => [`${r.entity_type}_${r.entity_id}`, r.raceConsistency]));
+      s1ConsCells.forEach(([cell, r]) => { cell.value = pct(consByKey.get(`${r.entity_type}_${r.entity_id}`)); });
     }
 
     // Starting lane per entity — first non-rest assignment in tanda+manga order
@@ -2139,24 +2210,30 @@ class SessionController {
     s4.orderNo = 0;
     wb.views = [{ activeTab: 0, firstSheet: 0 }];
     const numLaneCols = columns.length;
+    // Columnas: # · nombre · (categoría · coche) · 1ª pista · vueltas · pistas.
+    const cStart = 3 + xN;
+    const cTotal = 4 + xN;
+    const cLane  = (idx) => 5 + xN + idx;
+    const lastCol = 4 + xN + numLaneCols;
     s4.columns = [
       { width: 5 },   // #
       { width: 28 },  // name / label
       ...extraHead.map(() => ({ width: 18 })),   // categoría / coche (opcionales)
+      { width: 8 },   // 1ª pista
       { width: 12 },  // total / per-row value
       ...columns.map(() => ({ width: 12 })),
     ];
-    addRaceHeader(s4, 3 + xN + numLaneCols);
+    addRaceHeader(s4, lastCol);
 
     // Banner row: TODO el texto en una sola celda combinada (A..última) para que
     // la etiqueta no se recorte en la columna A (que es estrecha).
     if (raceBestLapMs != null) {
       const bannerText = `⚡ ${req.t('results.vuelta_rapida_de_la_carrera')}:  `
-        + `${fmtSec(raceBestLapMs)}s — ${raceBestEntity} (${req.t('results.pista')} ${raceBestLane})`;
+        + `${secText(raceBestLapMs)} s — ${raceBestEntity} (${req.t('results.pista')} ${raceBestLane})`;
       s4.addRow([bannerText]);
       const r = s4.lastRow;
       r.height = 26;
-      s4.mergeCells(r.number, 1, r.number, 3 + xN + numLaneCols);
+      s4.mergeCells(r.number, 1, r.number, lastCol);
       const c = r.getCell(1);
       c.fill = fillSolid(COL.gold);
       c.font = { bold: true, size: 12, color: { argb: 'FF1A1A1A' } };
@@ -2165,10 +2242,12 @@ class SessionController {
     }
 
     // Header
-    const headerRow = s4.addRow(['#', req.t('common.equipo_piloto'), ...extraHead, req.t('client.common.vueltas'), ...columns.map(col => col.label)]);
-    headerRow.height = 22;
-    headerRow.eachCell(c => Object.assign(c, headerStyle));
-    s4.views = [{ state: 'frozen', ySplit: headerRow.number }];
+    const headerRow = s4.addRow(['#', req.t('common.equipo_piloto'), ...extraHead, req.t('results.excel_primera_pista'),
+      req.t('client.common.vueltas'), ...columns.map(col => col.label)]);
+    headerRow.height = 30;
+    headerRow.eachCell(c => { Object.assign(c, headerStyle); c.alignment = { ...headerStyle.alignment, wrapText: true }; });
+    s4.views = [{ state: 'frozen', ySplit: headerRow.number, xSplit: 2 }];
+    printTitles.set(s4, [headerRow.number, headerRow.number]);
 
     const startLaneFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } }; // light blue
     const startLaneBorder = {
@@ -2204,15 +2283,24 @@ class SessionController {
       const startColIdx = startLane != null ? columns.findIndex(col => col.lane === startLane && col.occ === 1) : -1;
       const pos = i+1;
       const podium = podiumFill(pos);
+      const cells = columns.map(col => cellFor(r, col));
+      const blank = () => [...blankExtra(), null];
+      // Fila de detalle: estilo común, etiqueta en gris y la pista de salida marcada.
+      const detailRow = (row, { fill, font }) => {
+        row.outlineLevel = 1;
+        row.eachCell({ includeEmpty: true }, c => {
+          c.border = thinBorder;
+          c.alignment = { horizontal: 'center' };
+          if (font) c.font = font;
+          c.fill = fillSolid(fill);
+        });
+        row.getCell(2).alignment = { horizontal: 'left' };
+        if (startColIdx >= 0) row.getCell(cLane(startColIdx)).border = startLaneBorder;
+      };
 
-      // Entity header row (light gray on lane cells)
-      const nameDisplay = startLane ? `${r.entity_name}   🚦 P${startLane}` : r.entity_name;
-      const rowA = s4.addRow([pos, nameDisplay, ...extraVals(r), r.total_laps, ...columns.map(col => {
-        const c = cellFor(r, col);
-        if (!c || c.laps == null) return '';
-        const rank = colLapRank[col.key] ? colLapRank[col.key][keyOf(r)] : null;
-        return rank ? `${c.laps} (${rank})` : `${c.laps}`;
-      })]);
+      // Fila del participante: vueltas por pista, con su puesto en esa pista en el formato.
+      const rowA = s4.addRow([pos, r.entity_name, ...extraVals(r), startLane != null ? startLane : null, r.total_laps,
+        ...cells.map(c => c && c.laps != null ? c.laps : null)]);
       rowA.height = 20;
       rowA.eachCell({ includeEmpty: true }, c => {
         c.border = thinBorder;
@@ -2221,139 +2309,93 @@ class SessionController {
         c.fill = fillSolid(COL.rowTotal);
       });
       rowA.getCell(2).alignment = { horizontal: 'left', vertical: 'middle' };
+      for (let k = 0; k < xN; k++) rowA.getCell(3 + k).alignment = { horizontal: 'left', vertical: 'middle' };
+      rowA.getCell(cStart).numFmt = lit('P') + '0';
+      rowA.getCell(cStart).font = { bold: true, size: 10, color: { argb: 'FF0969DA' } };
+      columns.forEach((col, idx) => {
+        const rank = colLapRank[col.key] ? colLapRank[col.key][keyOf(r)] : null;
+        if (rank && cells[idx] && cells[idx].laps != null) rowA.getCell(cLane(idx)).numFmt = '0' + lit(` (${rank})`);
+      });
       if (podium) {
         rowA.getCell(1).fill = podium;
         rowA.getCell(2).fill = podium;
-        rowA.getCell(3 + xN).fill = podium;
+        rowA.getCell(cTotal).fill = podium;
       }
-      rowA.getCell(3 + xN).font = { bold: true, size: 12, color: { argb: pos === 1 ? 'FF8A6D00' : pos === 2 ? 'FF374151' : pos === 3 ? 'FFFFFFFF' : 'FF0969DA' } };
+      rowA.getCell(cTotal).font = { bold: true, size: 12, color: { argb: pos === 1 ? 'FF8A6D00' : pos === 2 ? 'FF374151' : pos === 3 ? 'FFFFFFFF' : 'FF0969DA' } };
 
-      // Mark the starting-lane cell on the entity header row
       if (startColIdx >= 0) {
-        const cell = rowA.getCell(4 + xN + startColIdx);
+        const cell = rowA.getCell(cLane(startColIdx));
         cell.fill   = startLaneFill;
         cell.border = startLaneBorder;
       }
 
-      // Fastest row
-      const fastestVals = columns.map(col => {
-        const c = cellFor(r, col); return (c && c.best_ms != null) ? fmtSec(c.best_ms) : '';
-      });
+      // Vuelta rápida: la de la carrera lleva ★; el total dice en qué pista fue.
       const bestLapPl = r.best_lap_ms != null ? r.perLane.find(pl => pl.best_ms === r.best_lap_ms) : null;
-      const bestLapLane = bestLapPl ? bestLapPl.lane : null;
-      const bestLapTotalStr = bestLapLane != null ? `${fmtSec(r.best_lap_ms)} (${bestLapLane})` : fmtSec(r.best_lap_ms);
-      const rowB = s4.addRow(['', `⚡ ${req.t('session.vuelta_rapida')}`, ...blankExtra(), bestLapTotalStr, ...fastestVals]);
-      rowB.outlineLevel = 1;
-      rowB.eachCell({ includeEmpty: true }, c => {
-        c.border = thinBorder;
-        c.font = { color: { argb: 'FF1A7F37' }, bold: true };
-        c.alignment = { horizontal: 'center' };
-        c.fill = fillSolid(COL.rowBest);
-      });
-      rowB.getCell(2).alignment = { horizontal: 'left' };
+      const rowB = s4.addRow([null, `⚡ ${req.t('session.vuelta_rapida')}`, ...blank(), sec(r.best_lap_ms),
+        ...cells.map(c => c ? sec(c.best_ms) : null)]);
+      detailRow(rowB, { fill: COL.rowBest, font: { color: { argb: 'FF1A7F37' }, bold: true } });
       rowB.getCell(2).font = { color: { argb: COL.muted }, italic: true };
-      // Highlight race-best cell (overrides green row bg)
-      columns.forEach((col, idx) => {
-        const c = cellFor(r, col);
+      rowB.getCell(cTotal).numFmt = bestLapPl ? F_SEC + lit(` (P${bestLapPl.lane})`) : F_SEC;
+      cells.forEach((c, idx) => {
+        const cell = rowB.getCell(cLane(idx));
+        cell.numFmt = F_SEC;
         if (c && c.best_ms != null && c.best_ms === raceBestLapMs) {
-          const cell = rowB.getCell(4 + xN + idx);
           cell.fill = fillSolid(COL.raceBest);
           cell.font = { bold: true, color: { argb: 'FF8A6D00' }, size: 12 };
-          cell.value = `${fmtSec(c.best_ms)} ★`;
+          cell.numFmt = F_SEC + lit(' ★');
         }
       });
-      if (startColIdx >= 0) rowB.getCell(4 + xN + startColIdx).border = startLaneBorder;
 
-      // Average row
-      const avgVals = columns.map(col => {
-        const c = cellFor(r, col); return (c && c.avg_ms != null) ? fmtSec(Math.round(c.avg_ms)) : '';
+      // Media: la general en el total y, en negrita, la pista con mejor media.
+      let bestAvgIdx = -1;
+      cells.forEach((c, idx) => {
+        if (c && c.avg_ms != null && (bestAvgIdx < 0 || c.avg_ms < cells[bestAvgIdx].avg_ms)) bestAvgIdx = idx;
       });
-      let bestAvgLane = null, bestAvgMs = null;
-      r.perLane.forEach(pl => { if (pl.avg_ms != null && (bestAvgMs == null || pl.avg_ms < bestAvgMs)) { bestAvgMs = pl.avg_ms; bestAvgLane = pl.lane; } });
-      const avgTotalStr = bestAvgLane != null
-        ? `${fmtSec(Math.round(r.avg_lap_ms))} / ${fmtSec(Math.round(bestAvgMs))} (${bestAvgLane})`
-        : fmtSec(Math.round(r.avg_lap_ms));
-      const rowC = s4.addRow(['', req.t('results.media_gen_mejor_med'), ...blankExtra(), avgTotalStr, ...avgVals]);
-      rowC.outlineLevel = 1;
-      rowC.eachCell({ includeEmpty: true }, c => {
-        c.border = thinBorder;
-        c.alignment = { horizontal: 'center' };
-        c.fill = fillSolid(COL.rowAvg);
-      });
-      rowC.getCell(2).alignment = { horizontal: 'left' };
+      const rowC = s4.addRow([null, req.t('client.common.media'), ...blank(), sec(r.avg_lap_ms),
+        ...cells.map(c => c ? sec(c.avg_ms) : null)]);
+      detailRow(rowC, { fill: COL.rowAvg });
       rowC.getCell(2).font = { color: { argb: COL.muted }, italic: true };
-      if (startColIdx >= 0) rowC.getCell(4 + xN + startColIdx).border = startLaneBorder;
+      rowC.getCell(cTotal).font = { bold: true };
+      rowC.getCell(cTotal).numFmt = F_SEC;
+      cells.forEach((c, idx) => { rowC.getCell(cLane(idx)).numFmt = F_SEC; });
+      if (bestAvgIdx >= 0) rowC.getCell(cLane(bestAvgIdx)).font = { bold: true, color: { argb: 'FF8A6D00' } };
 
-      // Consistency row (SIN salidas/pits, ritmo puro)
-      const consVals = columns.map(col => {
-        const c = cellFor(r, col);
-        return (c && c.consistency != null) ? fmtPct(c.consistency) : '';
-      });
-      const rowCons = s4.addRow(['', req.t('results.const_sin'), ...blankExtra(), fmtPct(r.raceConsistency), ...consVals]);
-      rowCons.outlineLevel = 1;
-      rowCons.eachCell({ includeEmpty: true }, c => {
-        c.border = thinBorder;
-        c.alignment = { horizontal: 'center' };
-        c.font = { size: 10 };
-        c.fill = fillSolid('FFEFF6FF');
-      });
-      rowCons.getCell(2).alignment = { horizontal: 'left' };
+      // Consistencia (SIN salidas/pits, ritmo puro)
+      const rowCons = s4.addRow([null, req.t('results.const_sin'), ...blank(), pct(r.raceConsistency),
+        ...cells.map(c => c ? pct(c.consistency) : null)]);
+      detailRow(rowCons, { fill: 'FFEFF6FF', font: { size: 10 } });
       rowCons.getCell(2).font = { color: { argb: COL.muted }, italic: true, size: 10 };
-      if (startColIdx >= 0) rowCons.getCell(4 + xN + startColIdx).border = startLaneBorder;
+      rowCons.getCell(cTotal).numFmt = F_PCT;
+      cells.forEach((c, idx) => { rowCons.getCell(cLane(idx)).numFmt = F_PCT; });
 
-      // Exits row
-      const exitVals = columns.map(col => {
-        const c = cellFor(r, col);
-        if (!c || c.worst_ms == null) return '';
-        return `(${c.exit_count||0}) ${fmtSec(c.worst_ms)}`;
-      });
-      const rowD = s4.addRow(['', `${req.t('client.common.salidas')} (${totalExits})`, ...blankExtra(), '', ...exitVals]);
-      rowD.outlineLevel = 1;
-      rowD.eachCell({ includeEmpty: true }, c => {
-        c.border = thinBorder;
-        c.alignment = { horizontal: 'center' };
-        c.font = { size: 10, color: { argb: COL.muted } };
-        c.fill = fillSolid(COL.rowExits);
-      });
-      rowD.getCell(2).alignment = { horizontal: 'left' };
+      // Salidas: el total cuenta las salidas; cada pista, su vuelta más lenta y,
+      // si las hubo, cuántas entre paréntesis (como en la pantalla).
+      const rowD = s4.addRow([null, req.t('client.common.salidas'), ...blank(), totalExits,
+        ...cells.map(c => c ? sec(c.worst_ms) : null)]);
+      detailRow(rowD, { fill: COL.rowExits, font: { size: 10, color: { argb: COL.muted } } });
       rowD.getCell(2).font = { color: { argb: totalExits > 0 ? COL.exit : COL.muted }, italic: true, bold: totalExits > 0 };
-      // Highlight cells with exits in red
-      columns.forEach((col, idx) => {
-        const c = cellFor(r, col);
-        if (c && c.exit_count > 0) {
-          const cell = rowD.getCell(4 + xN + idx);
-          cell.font = { size: 10, color: { argb: COL.exit }, bold: true };
-        }
+      rowD.getCell(cTotal).font = { size: 10, bold: totalExits > 0, color: { argb: totalExits > 0 ? COL.exit : COL.muted } };
+      cells.forEach((c, idx) => {
+        const cell = rowD.getCell(cLane(idx));
+        cell.numFmt = c && c.exit_count > 0 ? lit(`(${c.exit_count}) `) + F_SEC : F_SEC;
+        if (c && c.exit_count > 0) cell.font = { size: 10, color: { argb: COL.exit }, bold: true };
       });
-      if (startColIdx >= 0) rowD.getCell(4 + xN + startColIdx).border = startLaneBorder;
 
-      // Pit-stops row
-      const pitVals = columns.map(col => {
-        const c = cellFor(r, col);
-        if (!c || !c.pit_stop_count) return '';
+      // Pit-stops: el total cuenta; cada pista lista sus vueltas (texto).
+      const pitVals = cells.map(c => {
+        if (!c || !c.pit_stop_count) return null;
         const laps = c.pit_stop_laps
           ? c.pit_stop_laps.split(',').filter(Boolean).map(n => 'V' + n).join(', ')
           : '';
         return `(${c.pit_stop_count}) ${laps}`;
       });
-      const rowE = s4.addRow(['', `🔧 ${req.t('results.pit_stops_2')} (${totalPits})`, ...blankExtra(), '', ...pitVals]);
-      rowE.outlineLevel = 1;
-      rowE.eachCell({ includeEmpty: true }, c => {
-        c.border = thinBorder;
-        c.alignment = { horizontal: 'center' };
-        c.font = { size: 10, color: { argb: COL.muted } };
-        c.fill = fillSolid('FFFFF4E5'); // light orange
-      });
-      rowE.getCell(2).alignment = { horizontal: 'left' };
+      const rowE = s4.addRow([null, `🔧 ${req.t('results.pit_stops_2')}`, ...blank(), totalPits, ...pitVals]);
+      detailRow(rowE, { fill: 'FFFFF4E5', font: { size: 10, color: { argb: COL.muted } } });
       rowE.getCell(2).font = { color: { argb: totalPits > 0 ? 'FFFF9800' : COL.muted }, italic: true, bold: totalPits > 0 };
-      columns.forEach((col, idx) => {
-        const c = cellFor(r, col);
-        if (c && c.pit_stop_count > 0) {
-          const cell = rowE.getCell(4 + xN + idx);
-          cell.font = { size: 10, color: { argb: 'FFFF9800' }, bold: true };
-        }
+      rowE.getCell(cTotal).font = { size: 10, bold: totalPits > 0, color: { argb: totalPits > 0 ? 'FFFF9800' : COL.muted } };
+      cells.forEach((c, idx) => {
+        if (c && c.pit_stop_count > 0) rowE.getCell(cLane(idx)).font = { size: 10, color: { argb: 'FFFF9800' }, bold: true };
       });
-      if (startColIdx >= 0) rowE.getCell(4 + xN + startColIdx).border = startLaneBorder;
 
       // Spacer
       s4.addRow([]);
@@ -2373,14 +2415,14 @@ class SessionController {
     // Con pasadas / repetir carril, cada pasada va en su columna (las mismas
     // «Pista N · 1ª, 2ª…» que la hoja Resultados): juntarlas en «Pista N» ponía
     // seguidas las vueltas de mangas distintas sin decir de cuál era cada una.
-    // `lanes` y `laneAvg` van por clave de columna (col.key).
+    // `lanes` va por clave de columna (col.key).
     const progByEntity = {};
     entityData.forEach(e => {
       const colOfManga = {};
       if (perOccurrence) {
         Object.entries(e.occByKey || {}).forEach(([k, row]) => { colOfManga[`${row.lane}|${row.manga_id}`] = k; });
       }
-      progByEntity[`${e.entity_type}_${e.entity_id}`] = { name: e.entity_name, lanes: {}, laneAvg: {}, colOfManga };
+      progByEntity[`${e.entity_type}_${e.entity_id}`] = { name: e.entity_name, lanes: {}, colOfManga };
     });
     progressionRows.forEach(row => {
       const key = row.team_id ? `team_${row.team_id}` : `driver_${row.driver_id}`;
@@ -2391,17 +2433,13 @@ class SessionController {
       if (!e.lanes[ck]) e.lanes[ck] = [];
       e.lanes[ck].push({ ms: row.lap_time_ms, isExit: !!row.is_exit, isPitStop: !!row.is_pit_stop });
     });
-    Object.values(progByEntity).forEach(e => {
-      Object.entries(e.lanes).forEach(([lane, arr]) => {
-        if (arr.length === 0) return;
-        e.laneAvg[lane] = Math.round(arr.reduce((s,v)=>s+v.ms,0) / arr.length);
-      });
-    });
 
 
     function sanitizeSheetName(name) {
       // Excel: max 31 chars, no \ / ? * [ ] :
-      let n = String(name).replace(/[\\\/\?\*\[\]:]/g, '_').slice(0, 28);
+      // El apóstrofo recto, por el tipográfico: ExcelJS no lo escapa al citar la
+      // hoja en las filas de título de impresión y el fichero saldría roto.
+      let n = String(name).replace(/[\\\/\?\*\[\]:]/g, '_').replace(/'/g, '’').slice(0, 28);
       return n.length ? n : 'Equipo';
     }
     const usedNames = new Set();
@@ -2426,24 +2464,23 @@ class SessionController {
       usedNames.add(nm);
 
       const sE = wb.addWorksheet(nm);
-      sE.columns = [{ width: 8 }, ...lanes.map(() => ({ width: 14 }))];
-      addRaceHeader(sE, 1 + lanes.length);
+      const nCols = 1 + lanes.length;
+      sE.columns = [{ width: 14 }, ...lanes.map(() => ({ width: 13 }))];
+      addRaceHeader(sE, nCols);
 
-      // Title row for entity
       const tRow = sE.addRow([`${idx+1}. ${entity.entity_name}`]);
       tRow.height = 22;
-      sE.mergeCells(tRow.number, 1, tRow.number, 1 + lanes.length);
+      sE.mergeCells(tRow.number, 1, tRow.number, nCols);
       const tc = tRow.getCell(1);
       tc.font = { bold: true, size: 12, color: { argb: 'FFFFFFFF' } };
       tc.fill = fillSolid(COL.header);
       tc.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-      sE.addRow([]);
 
-      // ── Section: Absolute times ─────────────────────────────────────────
-      const absTitle = sE.addRow([req.t('session.tiempo_absoluto_s')]);
-      sE.mergeCells(absTitle.number, 1, absTitle.number, 1 + lanes.length);
-      absTitle.getCell(1).font = { bold: true, size: 11, color: { argb: 'FF1F6FEB' } };
-      absTitle.getCell(1).alignment = { vertical: 'middle', indent: 1 };
+      const legend = sE.addRow([req.t('results.excel_leyenda_vueltas')]);
+      sE.mergeCells(legend.number, 1, legend.number, nCols);
+      legend.height = nCols < 5 ? 30 : 16;
+      legend.getCell(1).font = { italic: true, size: 9, color: { argb: COL.muted } };
+      legend.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1, wrapText: true };
 
       const absHeader = sE.addRow([req.t('client.common.vuelta'), ...laneLabels]);
       absHeader.height = 20;
@@ -2461,15 +2498,64 @@ class SessionController {
         });
       }
 
+      // Resumen por columna. La referencia de los colores es la media LIMPIA
+      // (sin salidas ni pits): con ellas dentro, una salida de 15 s pintaría
+      // de verde todas las vueltas normales.
+      const stats = lanes.map(l => {
+        const arr = prog.lanes[l];
+        const clean = arr.filter(v => !v.isExit && !v.isPitStop).map(v => v.ms);
+        return {
+          laps: arr.length,
+          best: clean.length ? Math.min(...clean) : null,
+          avg:  clean.length ? clean.reduce((s, v) => s + v, 0) / clean.length : null,
+          exits: arr.filter(v => v.isExit).length,
+          pits:  arr.filter(v => v.isPitStop).length,
+        };
+      });
+      const summary = [
+        { label: req.t('client.common.vueltas'),       vals: stats.map(s => s.laps), fmt: '0', font: { bold: true } },
+        { label: req.t('client.common.mejor'),         vals: stats.map(s => sec(s.best)), fmt: F_SEC, font: { bold: true, color: { argb: 'FF1A7F37' } } },
+        { label: req.t('client.results.media_limpia'), vals: stats.map(s => sec(s.avg)), fmt: F_SEC, font: { bold: true, color: { argb: 'FF8A6D00' } } },
+        { label: req.t('client.common.salidas'),       vals: stats.map(s => s.exits), fmt: '0', font: { color: { argb: COL.exit } } },
+        { label: req.t('results.pit_stops_2'),         vals: stats.map(s => s.pits), fmt: '0', font: { color: { argb: 'FFE07B00' } } },
+      ];
+      summary.forEach((sm, k) => {
+        const row = sE.addRow([sm.label, ...sm.vals]);
+        row.eachCell({ includeEmpty: true }, (c, colNum) => {
+          c.border = thinBorder;
+          c.fill = fillSolid(COL.rowAvg);
+          if (colNum === 1) {
+            c.font = { italic: true, size: 10, color: { argb: COL.muted } };
+          } else {
+            c.alignment = { horizontal: 'center' };
+            c.numFmt = sm.fmt;
+            c.font = (sm.fmt === '0' && k > 2 && c.value === 0) ? { color: { argb: COL.muted } } : sm.font;
+          }
+        });
+        if (k === summary.length - 1) {
+          row.eachCell({ includeEmpty: true }, c => { c.border = { ...thinBorder, bottom: { style: 'medium', color: { argb: COL.header } } }; });
+        }
+      });
+      sE.views = [{ state: 'frozen', ySplit: sE.lastRow.number, xSplit: 1 }];
+      printTitles.set(sE, [absHeader.number, absHeader.number + (perOccurrence ? 1 : 0)]);
+
+      // Cada vuelta, coloreada por lo que se separa de la media limpia de su columna.
+      const shade = (ms, st) => {
+        if (st.avg == null) return null;
+        const d = (ms - st.avg) / st.avg;
+        if (d <= -0.015) return { fill: 'FFB7E4C7', font: 'FF14532D' };
+        if (d <= -0.005) return { fill: 'FFE7F8EC', font: null };
+        if (d >=  0.015) return { fill: 'FFF8CFCF', font: 'FF8B1A1A' };
+        if (d >=  0.005) return { fill: 'FFFDECEC', font: null };
+        return null;
+      };
       const maxLapCount = Math.max(...lanes.map(l => prog.lanes[l].length));
-      const absStartRow = sE.lastRow.number + 1;
       for (let li = 0; li < maxLapCount; li++) {
         if ((li & 255) === 0) await ExportGuard.tick(_exp);
-        const values = [li + 1, ...lanes.map(l => {
+        const row = sE.addRow([li + 1, ...lanes.map(l => {
           const lap = prog.lanes[l][li];
-          return lap != null ? Number((lap.ms / 1000).toFixed(3)) : '';
-        })];
-        const row = sE.addRow(values);
+          return lap != null ? sec(lap.ms) : null;
+        })]);
         row.eachCell({ includeEmpty: true }, (c, colNum) => {
           c.border = thinBorder;
           c.alignment = { horizontal: 'center' };
@@ -2478,69 +2564,26 @@ class SessionController {
             c.fill = fillSolid(COL.band);
           }
         });
-        // Tint exit/pit-stop cells so they stand out in the absolute table
         lanes.forEach((l, ci) => {
           const lap = prog.lanes[l][li];
           if (!lap) return;
           const c = row.getCell(2 + ci);
+          c.numFmt = F_SEC;
           if (lap.isPitStop) {
-            c.font = { bold: true, color: { argb: 'FFFF9800' } };
-            c.fill = fillSolid('FFFFF4E5');
+            c.font = { bold: true, color: { argb: 'FF7A3E00' } };
+            c.fill = fillSolid('FFFFD8A8');
           } else if (lap.isExit) {
-            c.font = { bold: true, color: { argb: COL.exit } };
-            c.fill = fillSolid('FFFDECEC');
-          } else if (li % 2 === 1) {
-            c.fill = fillSolid(COL.band);
-          }
-        });
-      }
-
-      // Avg row at the bottom of absolute section
-      const avgRow = sE.addRow([req.t('client.common.media'), ...lanes.map(l => {
-        const v = prog.laneAvg[l];
-        return v != null ? Number((v / 1000).toFixed(3)) : '';
-      })]);
-      avgRow.eachCell({ includeEmpty: true }, (c, colNum) => {
-        c.border = thinBorder;
-        c.alignment = { horizontal: 'center' };
-        c.font = { bold: true, color: { argb: 'FF8A6D00' } };
-        c.fill = fillSolid(COL.rowAvg);
-      });
-
-      sE.addRow([]);
-
-      // ── Section: Delta vs lane average ─────────────────────────────────
-      const dTitle = sE.addRow([req.t(perOccurrence ? 'session.delta_vs_media_de_pasada_s' : 'session.delta_vs_media_de_carril_s')]);
-      sE.mergeCells(dTitle.number, 1, dTitle.number, 1 + lanes.length);
-      dTitle.getCell(1).font = { bold: true, size: 11, color: { argb: 'FF1F6FEB' } };
-      dTitle.getCell(1).alignment = { vertical: 'middle', indent: 1 };
-
-      const dHeader = sE.addRow([req.t('client.common.vuelta'), ...laneLabels]);
-      dHeader.height = 20;
-      dHeader.eachCell({ includeEmpty: true }, c => Object.assign(c, headerStyle));
-
-      for (let li = 0; li < maxLapCount; li++) {
-        if ((li & 255) === 0) await ExportGuard.tick(_exp);
-        const values = [li + 1, ...lanes.map(l => {
-          const lap = prog.lanes[l][li];
-          if (lap == null) return '';
-          const avg = prog.laneAvg[l] || 0;
-          return Number(((lap.ms - avg) / 1000).toFixed(3));
-        })];
-        const row = sE.addRow(values);
-        row.eachCell({ includeEmpty: true }, (c, colNum) => {
-          c.border = thinBorder;
-          c.alignment = { horizontal: 'center' };
-          if (colNum === 1) {
-            c.font = { color: { argb: COL.muted }, size: 10 };
-            c.fill = fillSolid(COL.band);
-          } else if (typeof c.value === 'number') {
-            if (c.value < -0.05) {
-              c.font = { bold: true, color: { argb: 'FF1A7F37' } };
-              c.fill = fillSolid('FFE7F8EC');
-            } else if (c.value > 0.05) {
-              c.font = { bold: true, color: { argb: COL.exit } };
-              c.fill = fillSolid('FFFDECEC');
+            c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+            c.fill = fillSolid(COL.exit);
+          } else if (lap.ms === stats[ci].best) {
+            c.font = { bold: true, color: { argb: 'FF8A6D00' } };
+            c.fill = fillSolid(COL.gold);
+            c.numFmt = F_SEC + lit(' ★');
+          } else {
+            const sh = shade(lap.ms, stats[ci]);
+            if (sh) {
+              c.fill = fillSolid(sh.fill);
+              if (sh.font) c.font = { color: { argb: sh.font } };
             }
           }
         });
@@ -2554,8 +2597,28 @@ class SessionController {
     // Fila visible al final + footer de impresión (se ve al imprimir/PDF).
     const _year = (wb.created instanceof Date ? wb.created : new Date()).getFullYear();
     const copyrightText = `© ${_year} PitWall · Software libre (GNU AGPLv3) · pitwall.es`;
+    // En el encabezado/pie de impresión el tamaño de letra (`&8`) va seguido de
+    // un espacio: «&8» + «12h…» Excel lo lee como tamaño 812 y da el libro por
+    // dañado. Y cada sección admite 255 caracteres como mucho.
+    const raceNameHF = String(race.name).slice(0, 100).replace(/&/g, '&&');
     wb.eachSheet((ws) => {
       const cols = Math.max(1, ws.columnCount || 1);
+      if (autoFilterFrom.has(ws) && ws.lastRow && ws.lastRow.number > autoFilterFrom.get(ws)) {
+        ws.autoFilter = { from: { row: autoFilterFrom.get(ws), column: 1 }, to: { row: ws.lastRow.number, column: cols } };
+      }
+      // Impresión: A4, ajustada al ancho de la página (las hojas anchas en
+      // horizontal) y con la cabecera de la tabla repetida en cada página.
+      const totalWidth = (ws.columns || []).reduce((s, c) => s + (c.width || 9), 0);
+      ws.pageSetup = {
+        ...ws.pageSetup,
+        paperSize: 9,
+        orientation: totalWidth > 95 ? 'landscape' : 'portrait',
+        fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+        horizontalCentered: true,
+        margins: { left: 0.4, right: 0.4, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 },
+      };
+      const titles = printTitles.get(ws);
+      if (titles && !ws.name.includes("'")) ws.pageSetup.printTitlesRow = `${titles[0]}:${titles[1]}`;
       ws.addRow([]);
       const fr = ws.addRow([copyrightText]);
       fr.height = 16;
@@ -2566,8 +2629,10 @@ class SessionController {
       fc.alignment = { horizontal: 'center', vertical: 'middle' };
       // Footer de impresión (aparece al imprimir o exportar a PDF).
       ws.headerFooter = ws.headerFooter || {};
-      ws.headerFooter.oddFooter  = `&C&"Calibri"&8${copyrightText}`;
-      ws.headerFooter.evenFooter = `&C&"Calibri"&8${copyrightText}`;
+      ws.headerFooter.oddHeader  = `&L&"Calibri"&8 ${raceNameHF}&R&"Calibri"&8 &A`;
+      ws.headerFooter.oddFooter  = `&C&"Calibri"&8 ${copyrightText}&R&"Calibri"&8 &P / &N`;
+      ws.headerFooter.evenHeader = ws.headerFooter.oddHeader;
+      ws.headerFooter.evenFooter = ws.headerFooter.oddFooter;
     });
 
     // Última comprobación antes de comprimir el ZIP (lo único que ya no se
@@ -2605,6 +2670,7 @@ class SessionController {
       return (m > 0 ? m + ':' : '') + String(s % 60).padStart(m > 0 ? 2 : 1, '0') + '.' + String(h).padStart(2,'0');
     };
 
+    require('../utils/exceljsFixes');
     const ExcelJS = require('exceljs');
     const wb = new ExcelJS.Workbook();
     wb.creator = 'PitWall';

@@ -13,6 +13,20 @@ sección que toque: **Añadido** (nuevo), **Mejorado** (existente a mejor),
 
 ---
 
+## [1.78.0] — 2026-12-14
+
+### Mejorado
+- **Excel de resultados, más legible y aprovechable**:
+  - Tiempos, medias, consistencia y recuentos van como **números con formato** (se pueden ordenar, filtrar y sumar) y con el mismo aspecto en todas las hojas: 3 decimales y el separador decimal del Excel de quien lo abre. Antes eran texto y cada hoja los escribía distinto (`7.09`, `7,095`…). Lo que acompaña al número (`(3)`, `(P6)`, `★`, `(2)` salidas) va en el formato de la celda.
+  - **Resultados**: la pista de salida pasa del nombre a su columna «1ª pista»; la media es una sola cifra (la mejor media por pista, en negrita); salidas y pit-stops dan su total en la columna de totales y el `(n)` de salidas solo sale si las hubo. El nombre queda fijo al desplazarse.
+  - **Clasificación**: diferencia en vueltas con el líder y con el anterior, consistencia, puesto dentro de la categoría («Pos. cat.», sin distinguir mayúsculas) si la carrera tiene categorías, y ★ en la vuelta rápida de la carrera.
+  - **Hoja de cada participante**: resumen por pista arriba (vueltas, mejor, media limpia, salidas, pit-stops) y una sola tabla de tiempos coloreada respecto a la media limpia de su columna (verde más rápida, rosa más lenta, ★ la mejor, rojo salida, naranja pit-stop), con leyenda. Desaparece la segunda tabla de deltas, que repetía toda la carrera.
+  - **Autofiltro** en las hojas de tabla plana (Clasificación, Clasif. por carril, Mejor vuelta, Por carril, Pilotos).
+  - **Listo para imprimir**: A4 ajustado al ancho (horizontal si la hoja es ancha), cabecera de la tabla repetida en cada página, carrera y hoja arriba, y «página X / Y» abajo.
+
+### Corregido
+- **Excel «dañado» al abrirlo con Microsoft Excel**: ExcelJS escribe al revés las propiedades de una hoja con filas agrupadas y ajuste a página (la hoja Resultados), y Excel pedía recuperar el libro. `src/utils/exceljsFixes.js` corrige el orden para todas las exportaciones. Además, el tamaño de letra del encabezado de impresión va separado del texto: con un nombre de carrera que empieza por cifra («12h…») Excel leía un tamaño de 812.
+
 ## [1.77.0] — 2026-12-14
 
 ### Añadido

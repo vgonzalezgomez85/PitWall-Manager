@@ -2051,6 +2051,11 @@
     "hasta_manga": "Hasta manga",
     "incluye_todas_las_vueltas_incluyendo_salidas_y": "Incluye todas las vueltas (incluyendo salidas y pit-stops). Los puntos rojos son salidas, los naranjas son pit-stops.",
     "media_gen_mejor_med": "Media gen / Mejor med",
+    "excel_primera_pista": "1ª pista",
+    "excel_dif_lider": "Dif. líder",
+    "excel_dif_anterior": "Dif. anterior",
+    "excel_pos_cat": "Pos. cat.",
+    "excel_leyenda_vueltas": "★ mejor vuelta · verde: más rápida que su media limpia, rosa: más lenta (más intenso cuanto más se aleja) · rojo: salida · naranja: pit-stop",
     "mejor_media_de_carril": "Mejor media de carril",
     "mostrar": "Mostrar",
     "ninguno": "Ninguno",
@@ -2157,16 +2162,13 @@
     "todos_los_entrenos": "Todos los entrenos"
   },
   "session": {
-    "delta_vs_media_de_carril_s": "Δ Delta vs media de carril (s)",
     "fecha": "Fecha",
     "no_se_puede_repetir_hay_otra_manga_en_marcha": "No se puede repetir: hay otra manga en marcha.",
     "por_carril": "Por carril",
     "puntos": "Puntos",
-    "tiempo_absoluto_s": "⏱ Tiempo absoluto (s)",
     "total_vueltas": "Total vueltas",
     "vuelta_media": "Vuelta media",
-    "vuelta_rapida": "Vuelta rápida",
-    "delta_vs_media_de_pasada_s": "Δ Delta vs media de la pasada (s)"
+    "vuelta_rapida": "Vuelta rápida"
   },
   "settings": {
     "activar_con_esta_contrasena": "Activar con esta contraseña",

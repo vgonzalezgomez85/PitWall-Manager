@@ -2051,6 +2051,11 @@
     "hasta_manga": "Fino alla manche",
     "incluye_todas_las_vueltas_incluyendo_salidas_y": "Include tutti i giri (comprese uscite e pit-stop). I punti rossi sono uscite, quelli arancioni pit-stop.",
     "media_gen_mejor_med": "Media gen / Migliore med",
+    "excel_primera_pista": "1ª pista",
+    "excel_dif_lider": "Distacco leader",
+    "excel_dif_anterior": "Distacco prec.",
+    "excel_pos_cat": "Pos. cat.",
+    "excel_leyenda_vueltas": "★ giro migliore · verde: più veloce della media pulita, rosa: più lento (più intenso quanto più se ne allontana) · rosso: uscita · arancione: pit-stop",
     "mejor_media_de_carril": "Migliore media di corsia",
     "mostrar": "Mostra",
     "ninguno": "Nessuno",
@@ -2157,16 +2162,13 @@
     "todos_los_entrenos": "Tutte le prove"
   },
   "session": {
-    "delta_vs_media_de_carril_s": "Δ Delta vs media di corsia (s)",
     "fecha": "Data",
     "no_se_puede_repetir_hay_otra_manga_en_marcha": "Impossibile ripetere: c'è un'altra manche in corso.",
     "por_carril": "Per corsia",
     "puntos": "Punti",
-    "tiempo_absoluto_s": "⏱ Tempo assoluto (s)",
     "total_vueltas": "Giri totali",
     "vuelta_media": "Giro medio",
-    "vuelta_rapida": "Giro veloce",
-    "delta_vs_media_de_pasada_s": "Δ Delta vs media della passata (s)"
+    "vuelta_rapida": "Giro veloce"
   },
   "settings": {
     "activar_con_esta_contrasena": "Attiva con questa password",

@@ -344,6 +344,7 @@ class ControlController {
 
     const { race, reglas, summary } = data;
 
+    require('../utils/exceljsFixes');
     const ExcelJS = require('exceljs');
     const wb = new ExcelJS.Workbook();
     wb.creator = 'PitWall';

@@ -320,23 +320,28 @@ test('Excel: con los interruptores, categoría y coche salen junto al nombre', a
   const wb = await excelDe(raceId);
   const s1 = wb.getWorksheet('Clasificación');
   const h1 = filaCabecera(s1);
-  assert.deepEqual(h1.values.slice(1, 6), ['#', 'Piloto / Equipo', 'Categoría', 'Coche', 'Total vueltas']);
+  assert.deepEqual(h1.values.slice(1, 9), ['#', 'Piloto / Equipo', 'Categoría', 'Coche', 'Pos. cat.', 'Total vueltas', 'Dif. líder', 'Dif. anterior']);
   const fila1 = s1.getRow(h1.number + 1).values.slice(1);
   assert.equal(fila1[1], 'Uno');
   assert.equal(fila1[2], 'LMGT3');
   assert.equal(fila1[3], 'Ferrari 296');
+  assert.equal(fila1[4], 1, 'primero de su categoría');
+  assert.equal(fila1[5], 12, 'vueltas como número');
+  assert.ok(s1.autoFilter, 'la clasificación lleva autofiltro');
+  assert.equal(s1.pageSetup.fitToWidth, 1, 'se imprime ajustada al ancho');
 
   // La hoja Resultados mantiene alineadas sus columnas de carril.
   const s4 = wb.getWorksheet('Resultados');
   const h4 = filaCabecera(s4, 'Equipo / Piloto');
-  assert.deepEqual(h4.values.slice(1, 7), ['#', 'Equipo / Piloto', 'Categoría', 'Coche', 'Vueltas', 'Pista 1']);
+  assert.deepEqual(h4.values.slice(1, 8), ['#', 'Equipo / Piloto', 'Categoría', 'Coche', '1ª pista', 'Vueltas', 'Pista 1']);
   // Y los datos de la pista 1 siguen en su columna (offsets bien desplazados).
   const filaA = s4.getRow(h4.number + 1).values.slice(1);
-  assert.ok(String(filaA[1]).startsWith('Uno'), 'nombre en su columna: ' + filaA[1]);
+  assert.equal(filaA[1], 'Uno', 'nombre solo, sin la pista de salida pegada');
   assert.equal(filaA[2], 'LMGT3', 'categoría junto al nombre');
   assert.equal(filaA[3], 'Ferrari 296', 'coche junto al nombre');
-  assert.equal(filaA[4], 12, 'vueltas totales en su columna');
-  assert.ok(String(filaA[5]).startsWith('12'), 'la primera pista sigue alineada: ' + filaA[5]);
+  assert.equal(filaA[4], 1, 'pista de salida en su columna');
+  assert.equal(filaA[5], 12, 'vueltas totales en su columna');
+  assert.equal(filaA[6], 12, 'la primera pista sigue alineada (número, el puesto va en el formato)');
 });
 
 test('Excel: hoja «Clasif. por carril» con sector y vueltas/mejor por carril', async () => {

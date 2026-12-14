@@ -2051,6 +2051,11 @@
     "hasta_manga": "To heat",
     "incluye_todas_las_vueltas_incluyendo_salidas_y": "Includes every lap (exits and pit-stops too). Red dots = exits, orange = pit-stops.",
     "media_gen_mejor_med": "Avg / Best avg",
+    "excel_primera_pista": "1st lane",
+    "excel_dif_lider": "Gap to leader",
+    "excel_dif_anterior": "Gap ahead",
+    "excel_pos_cat": "Class pos.",
+    "excel_leyenda_vueltas": "★ best lap · green: faster than the clean average, pink: slower (stronger the further off) · red: off · orange: pit stop",
     "mejor_media_de_carril": "Best lane average",
     "mostrar": "Show",
     "ninguno": "None",
@@ -2157,16 +2162,13 @@
     "todos_los_entrenos": "All sessions"
   },
   "session": {
-    "delta_vs_media_de_carril_s": "Δ Delta vs lane avg (s)",
     "fecha": "Date",
     "no_se_puede_repetir_hay_otra_manga_en_marcha": "Cannot repeat: another heat is currently running.",
     "por_carril": "Per lane",
     "puntos": "Points",
-    "tiempo_absoluto_s": "⏱ Absolute time (s)",
     "total_vueltas": "Total laps",
     "vuelta_media": "Avg lap",
-    "vuelta_rapida": "Fastest",
-    "delta_vs_media_de_pasada_s": "Δ Delta vs pass avg (s)"
+    "vuelta_rapida": "Fastest"
   },
   "settings": {
     "activar_con_esta_contrasena": "Enable with this password",
