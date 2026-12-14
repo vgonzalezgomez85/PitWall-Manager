@@ -2165,7 +2165,8 @@
     "tiempo_absoluto_s": "⏱ Absolute time (s)",
     "total_vueltas": "Total laps",
     "vuelta_media": "Avg lap",
-    "vuelta_rapida": "Fastest"
+    "vuelta_rapida": "Fastest",
+    "delta_vs_media_de_pasada_s": "Δ Delta vs pass avg (s)"
   },
   "settings": {
     "activar_con_esta_contrasena": "Enable with this password",

@@ -2361,7 +2361,7 @@ class SessionController {
 
     // ── One sheet per entity with lap-by-lap progression ───────────────────
     const progressionRows = db.prepare(`
-      SELECT l.lane, l.lap_time_ms, l.team_id, l.driver_id, l.is_exit, l.is_pit_stop
+      SELECT l.lane, l.manga_id, l.lap_time_ms, l.team_id, l.driver_id, l.is_exit, l.is_pit_stop
       FROM laps l
       JOIN mangas m ON m.id = l.manga_id
       JOIN tandas t ON t.id = m.tanda_id
@@ -2370,16 +2370,26 @@ class SessionController {
         AND l.lap_time_ms >= (SELECT COALESCE(min_lap_ms, 0) FROM races WHERE id = l.race_id)
       ORDER BY t.number ASC, m.number ASC, l.lane ASC, l.lap_number ASC
     `).all(race.id);
+    // Con pasadas / repetir carril, cada pasada va en su columna (las mismas
+    // «Pista N · 1ª, 2ª…» que la hoja Resultados): juntarlas en «Pista N» ponía
+    // seguidas las vueltas de mangas distintas sin decir de cuál era cada una.
+    // `lanes` y `laneAvg` van por clave de columna (col.key).
     const progByEntity = {};
     entityData.forEach(e => {
-      progByEntity[`${e.entity_type}_${e.entity_id}`] = { name: e.entity_name, lanes: {}, laneAvg: {} };
+      const colOfManga = {};
+      if (perOccurrence) {
+        Object.entries(e.occByKey || {}).forEach(([k, row]) => { colOfManga[`${row.lane}|${row.manga_id}`] = k; });
+      }
+      progByEntity[`${e.entity_type}_${e.entity_id}`] = { name: e.entity_name, lanes: {}, laneAvg: {}, colOfManga };
     });
     progressionRows.forEach(row => {
       const key = row.team_id ? `team_${row.team_id}` : `driver_${row.driver_id}`;
       const e = progByEntity[key];
       if (!e) return;
-      if (!e.lanes[row.lane]) e.lanes[row.lane] = [];
-      e.lanes[row.lane].push({ ms: row.lap_time_ms, isExit: !!row.is_exit, isPitStop: !!row.is_pit_stop });
+      const ck = perOccurrence ? e.colOfManga[`${row.lane}|${row.manga_id}`] : row.lane;
+      if (ck == null) return;
+      if (!e.lanes[ck]) e.lanes[ck] = [];
+      e.lanes[ck].push({ ms: row.lap_time_ms, isExit: !!row.is_exit, isPitStop: !!row.is_pit_stop });
     });
     Object.values(progByEntity).forEach(e => {
       Object.entries(e.lanes).forEach(([lane, arr]) => {
@@ -2404,8 +2414,11 @@ class SessionController {
       const key = `${entity.entity_type}_${entity.entity_id}`;
       const prog = progByEntity[key];
       if (!prog) continue;
-      const lanes = Object.keys(prog.lanes).map(Number).sort((a,b)=>a-b);
+      const lanes = [...columns].sort((a, b) => a.lane - b.lane || a.occ - b.occ)
+        .map(col => col.key).filter(k => prog.lanes[k] && prog.lanes[k].length);
       if (lanes.length === 0) continue;
+      const colByKey = new Map(columns.map(col => [col.key, col]));
+      const laneLabels = lanes.map(k => colByKey.get(k).label);
 
       let base = sanitizeSheetName((idx+1).toString().padStart(2,'0') + '_' + entity.entity_name);
       let nm = base, i = 2;
@@ -2432,9 +2445,21 @@ class SessionController {
       absTitle.getCell(1).font = { bold: true, size: 11, color: { argb: 'FF1F6FEB' } };
       absTitle.getCell(1).alignment = { vertical: 'middle', indent: 1 };
 
-      const absHeader = sE.addRow([req.t('client.common.vuelta'), ...lanes.map(l => `${req.t('results.pista')} ${l}`)]);
+      const absHeader = sE.addRow([req.t('client.common.vuelta'), ...laneLabels]);
       absHeader.height = 20;
       absHeader.eachCell({ includeEmpty: true }, c => Object.assign(c, headerStyle));
+      if (perOccurrence) {
+        const mangaRow = sE.addRow(['', ...lanes.map(k => {
+          const occ = entity.occByKey && entity.occByKey[k];
+          return occ ? `${req.t('common.manga')} ${occ.manga_number}` : '';
+        })]);
+        mangaRow.eachCell({ includeEmpty: true }, c => {
+          c.border = thinBorder;
+          c.alignment = { horizontal: 'center' };
+          c.font = { italic: true, size: 9, color: { argb: COL.muted } };
+          c.fill = fillSolid(COL.band);
+        });
+      }
 
       const maxLapCount = Math.max(...lanes.map(l => prog.lanes[l].length));
       const absStartRow = sE.lastRow.number + 1;
@@ -2485,12 +2510,12 @@ class SessionController {
       sE.addRow([]);
 
       // ── Section: Delta vs lane average ─────────────────────────────────
-      const dTitle = sE.addRow([req.t('session.delta_vs_media_de_carril_s')]);
+      const dTitle = sE.addRow([req.t(perOccurrence ? 'session.delta_vs_media_de_pasada_s' : 'session.delta_vs_media_de_carril_s')]);
       sE.mergeCells(dTitle.number, 1, dTitle.number, 1 + lanes.length);
       dTitle.getCell(1).font = { bold: true, size: 11, color: { argb: 'FF1F6FEB' } };
       dTitle.getCell(1).alignment = { vertical: 'middle', indent: 1 };
 
-      const dHeader = sE.addRow([req.t('client.common.vuelta'), ...lanes.map(l => `${req.t('results.pista')} ${l}`)]);
+      const dHeader = sE.addRow([req.t('client.common.vuelta'), ...laneLabels]);
       dHeader.height = 20;
       dHeader.eachCell({ includeEmpty: true }, c => Object.assign(c, headerStyle));
 

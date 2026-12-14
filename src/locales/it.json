@@ -2165,7 +2165,8 @@
     "tiempo_absoluto_s": "⏱ Tempo assoluto (s)",
     "total_vueltas": "Giri totali",
     "vuelta_media": "Giro medio",
-    "vuelta_rapida": "Giro veloce"
+    "vuelta_rapida": "Giro veloce",
+    "delta_vs_media_de_pasada_s": "Δ Delta vs media della passata (s)"
   },
   "settings": {
     "activar_con_esta_contrasena": "Attiva con questa password",

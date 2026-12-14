@@ -2165,7 +2165,8 @@
     "tiempo_absoluto_s": "⏱ Tiempo absoluto (s)",
     "total_vueltas": "Total vueltas",
     "vuelta_media": "Vuelta media",
-    "vuelta_rapida": "Vuelta rápida"
+    "vuelta_rapida": "Vuelta rápida",
+    "delta_vs_media_de_pasada_s": "Δ Delta vs media de la pasada (s)"
   },
   "settings": {
     "activar_con_esta_contrasena": "Activar con esta contraseña",

@@ -13,6 +13,11 @@ sección que toque: **Añadido** (nuevo), **Mejorado** (existente a mejor),
 
 ---
 
+## [1.75.1] — 2026-12-14
+
+### Mejorado
+- **Excel de resultados con pasadas o repetición de carril**: en la hoja vuelta a vuelta de cada equipo, cada pasada va en su columna («Pista 1 · 1ª», «Pista 1 · 2ª»…, como en la hoja Resultados), con una fila que dice en qué manga fue. Antes se ponían seguidas en «Pista 1» las vueltas de todas sus mangas sin indicar cuál era cada una. La media y el delta son de cada pasada. Sin repetición de carril no cambia nada.
+
 ## [1.75.0] — 2026-12-13
 
 ### Mejorado
