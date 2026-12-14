@@ -15,7 +15,7 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-// Excel de resultados por la API móvil (/api/mobile/races/:id/results/xlsx):
+// Excel y página de resultados por la API móvil (/api/mobile/races/:id/results/…):
 //   · carrera terminada → el mismo .xlsx que la web,
 //   · en curso → 409; inexistente → 404,
 //   · el dossier que recibe la app apunta a esta ruta (la de la web la cierra
@@ -103,4 +103,40 @@ test('el dossier de la app apunta al Excel de la API móvil', () => {
   MobileController._resetCache();
   const snap = MobileController.buildStatsSnapshot(raceId);
   assert.equal(snap.excelPath, `/api/mobile/races/${raceId}/results/xlsx`);
+});
+
+// ── Página de resultados autocontenida (/api/mobile/races/:id/results/export.html)
+
+test('exportación: carrera terminada → la página autocontenida de la web', async () => {
+  const SessionController = require('../src/controllers/SessionController');
+  const orig = SessionController.exportResults;
+  let llamada = null;
+  SessionController.exportResults = (req, res) => { llamada = req; return res.send('<html>'); };
+  try {
+    const raceId = seedRace('finished');
+    const res = mockRes();
+    await MobileController.racesResultsExport(mockReq(raceId), res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body, '<html>');
+    assert.equal(llamada.params.id, String(raceId));
+  } finally {
+    SessionController.exportResults = orig;
+  }
+});
+
+test('exportación: en curso 409, inexistente 404', async () => {
+  const enCurso = mockRes();
+  await MobileController.racesResultsExport(mockReq(seedRace('active')), enCurso);
+  assert.equal(enCurso.statusCode, 409);
+  assert.deepEqual(enCurso.json_, { error: 'race_not_finished' });
+  const noExiste = mockRes();
+  await MobileController.racesResultsExport(mockReq(999999), noExiste);
+  assert.equal(noExiste.statusCode, 404);
+});
+
+test('el dossier de la app apunta a la exportación de la API móvil', () => {
+  const raceId = seedRace('finished');
+  MobileController._resetCache();
+  const snap = MobileController.buildStatsSnapshot(raceId);
+  assert.equal(snap.exportPath, `/api/mobile/races/${raceId}/results/export.html`);
 });

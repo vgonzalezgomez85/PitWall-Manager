@@ -563,9 +563,6 @@ const MobileController = {
     });
   },
 
-  // GET /api/mobile/races/:id/results
-  //
-  // Aggregated final standings for a past race.
   // GET /api/mobile/races/:id/results/xlsx
   //
   // El Excel comparativa de una carrera terminada, para el histórico de la app.
@@ -583,6 +580,25 @@ const MobileController = {
     return SessionController.excel(req, res);
   },
 
+  // GET /api/mobile/races/:id/results/export.html
+  //
+  // La página de resultados autocontenida («Exportar para GitHub»: gráficos y
+  // datos dentro, funciona sin PitWall), para que la app la guarde y la enseñe
+  // sin conexión. Misma razón que el Excel: /races/:id/results/export.html es
+  // de la web y el control por IP se la cierra al móvil. Solo terminadas.
+  racesResultsExport(req, res) {
+    const race = Race.findById(req.params.id);
+    if (!race) return res.status(404).json({ error: 'race_not_found' });
+    if (race.status !== 'finished' && !race.finished_at) {
+      return res.status(409).json({ error: 'race_not_finished' });
+    }
+    const SessionController = require('./SessionController');
+    return SessionController.exportResults(req, res);
+  },
+
+  // GET /api/mobile/races/:id/results
+  //
+  // Aggregated final standings for a past race.
   racesResults(req, res) {
     const snapshot = MobileController.buildStatsSnapshot(req.params.id);
     if (!snapshot) return res.status(404).json({ error: 'race_not_found' });
@@ -656,6 +672,8 @@ const MobileController = {
       // formar la URL completa de descarga. Va por la API móvil: la de la
       // web (/races/:id/results/xlsx) la cierra al móvil el control por IP.
       excelPath:   `/api/mobile/races/${race.id}/results/xlsx`,
+      // La página de resultados autocontenida, para verla en la app sin conexión.
+      exportPath:  `/api/mobile/races/${race.id}/results/export.html`,
     };
 
     _snapshotCache.set(race.id, { ts: Date.now(), mut: Lap.mutationCount, value });

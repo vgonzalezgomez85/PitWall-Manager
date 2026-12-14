@@ -13,6 +13,11 @@ sección que toque: **Añadido** (nuevo), **Mejorado** (existente a mejor),
 
 ---
 
+## [1.77.0] — 2026-12-14
+
+### Añadido
+- **Página de resultados para PitWall Lap**: nueva ruta `GET /api/mobile/races/:id/results/export.html`, la misma página autocontenida de «Exportar para GitHub» (gráficos y datos dentro, funciona sin PitWall), solo de carreras terminadas. La app la guarda al acabar la carrera y la enseña sin conexión. La ruta de la web (`/races/:id/results/export.html`) la cierra al móvil el control de acceso por IP. El dossier que recibe la app lleva la ruta (`exportPath`).
+
 ## [1.76.0] — 2026-12-14
 
 ### Añadido
