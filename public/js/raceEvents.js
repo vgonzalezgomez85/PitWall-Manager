@@ -28,13 +28,24 @@
     go: '🚦', pause: '⏸', resume: '▶', stop: '🏁', cancel: '✕',
     recovered: '🔌', ghost_lap: '👻', lap_reassigned: '🔁', retro_exit: '↩️',
     driver_checkin: '🪪', lap_assigned: '✅', flag_lap: '🏁',
+    correction: '✏️', laps_discarded: '🗑️', laps_restored: '↩️', box_time: '⏱️',
   };
   const COLOR = {
     go: '#3fb950', pause: '#e6a817', resume: '#3fb950', stop: '#8b949e',
     cancel: '#e63946', recovered: '#a855f7', ghost_lap: '#8b949e',
     lap_reassigned: '#3fb950', retro_exit: '#e6a817', driver_checkin: '#a855f7',
     lap_assigned: '#58a6ff', flag_lap: '#58a6ff',
+    correction: '#e6a817', laps_discarded: '#e63946', laps_restored: '#3fb950', box_time: '#58a6ff',
   };
+
+  const MOTIVO = {
+    box_stop:    () => I18N.t('client.js.motivo_box_stop'),
+    manual_stop: () => I18N.t('client.js.motivo_manual_stop'),
+    repeat:      () => I18N.t('client.js.motivo_repeat'),
+    diagnostics: () => I18N.t('client.js.motivo_diagnostics'),
+    link:        () => I18N.t('client.js.motivo_link'),
+  };
+  function motivo(r) { return (MOTIVO[r] && MOTIVO[r]()) || r || ''; }
 
   const MODE_TEXT = {
     pre_arm:            () => I18N.t('client.js.modo_pre_arm'),
@@ -101,6 +112,34 @@
         : (n > 1 ? I18N.t('client.js.bandera_repuesta_n', vars)     : I18N.t('client.js.bandera_repuesta_1', vars));
       return base + ` (${fmtS(p.lapTimeMs)}s${real ? '' : (I18N.t('client.js.avg'))})`;
     },
+  };
+
+  TEXT.correction = (d) => {
+    const p = d.payload || {};
+    const vars = { v: who(d), n: p.lapNumber, s: p.lapTimeMs != null ? fmtS(p.lapTimeMs) : '' };
+    switch (p.action) {
+      case 'delete':   return I18N.t('client.js.corr_delete', vars);
+      case 'edit':     return I18N.t('client.js.corr_edit', { v: vars.v, n: p.lapNumber, a: fmtS(p.beforeMs), b: fmtS(p.afterMs) });
+      case 'add':      return I18N.t('client.js.corr_add', { v: vars.v, n: p.count || 1, s: fmtS(p.lapTimeMs) });
+      case 'ghost':    return I18N.t('client.js.corr_ghost', vars);
+      case 'restore':  return I18N.t('client.js.corr_restore', vars);
+      case 'transfer': return I18N.t('client.js.corr_transfer', { n: p.lapNumber, from: p.fromLane, to: p.toLane, s: vars.s });
+      default:         return p.action || 'correction';
+    }
+  };
+  TEXT.box_time = (d) => {
+    const p = d.payload || {};
+    const mmss = (ms) => { const s = Math.max(0, Math.round((ms || 0) / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+    const vars = { box: p.boxMs != null ? mmss(p.boxMs) : '—', quedan: mmss(p.remainingMs) };
+    return p.match ? I18N.t('client.js.box_time_ok', vars) : I18N.t('client.js.box_time_mismatch', vars);
+  };
+  TEXT.laps_discarded = (d) => {
+    const p = d.payload || {};
+    return I18N.t('client.js.laps_discarded', { n: p.count, motivo: motivo(p.reason) }) + (d.mangaNumber ? ` — M${d.mangaNumber}` : '');
+  };
+  TEXT.laps_restored = (d) => {
+    const p = d.payload || {};
+    return I18N.t('client.js.laps_restored', { n: p.count }) + (d.mangaNumber ? ` — M${d.mangaNumber}` : '');
   };
 
   // `evt`: { type, circuit, lane, entityName, mangaNumber, payload, ... }

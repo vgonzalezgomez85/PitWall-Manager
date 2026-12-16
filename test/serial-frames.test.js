@@ -410,3 +410,17 @@ test('agrupador: los contadores por carril de cada caja son independientes', () 
   const fantasmas = cruces.slice(antes).filter(x => x.missed).length;
   assert.equal(fantasmas, 0, 'el contador de la caja 2 no arrastra el de la caja 1');
 });
+
+test('STOP durante la cuenta atrás del GO: el respaldo de 5 s ya no arranca la manga', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const arranques = [];
+  const noop = () => {};
+  const c = new CircuitConnection(0, 0, noop, () => arranques.push('go'), noop, noop, noop, noop, noop, noop, noop, noop);
+  c._setConnected = () => {};
+  const evento = (b7, b8) => { const f = new Array(21).fill(0); f[0] = 0xe0; f[7] = b7; f[8] = b8; f[20] = 0xeb; return sellar(f); };
+  c._handleFrame(evento(0x3e, 0xa1), 0);   // GO
+  c._handleFrame(evento(0x00, 0xa2), 0);   // paso del semáforo
+  c._handleFrame(evento(0x00, 0xa7), 0);   // STOP antes del verde
+  t.mock.timers.tick(6000);
+  assert.deepEqual(arranques, []);
+});

@@ -37,6 +37,8 @@ function race_started({ circuit } = {}) {
   // (las tramas de GO de cada caja llegan casi a la vez por el mismo cable), así
   // que arrancamos todos los circuitos pendientes de golpe (idempotente).
   if (TimingService.activeMangaId != null) {
+    // Manga recuperada tras un STOP, en pausa: este GO la reanuda.
+    if (TimingService.resumeAfterStopGo(ci, _pendingGoDurationMs)) { _pendingGoDurationMs = null; return; }
     if (SerialService.isAggregator) TimingService.startAllCircuits(_pendingGoDurationMs);
     else                            TimingService.startCircuit(ci, _pendingGoDurationMs);
     _pendingGoDurationMs = null;
@@ -101,7 +103,7 @@ function race_started({ circuit } = {}) {
 // STOP forzado = abortar TODA la manga (aunque haya circuitos en pausa).
 function race_stopped() {
   const TimingService = require('./TimingService');
-  if (TimingService.activeMangaId != null) TimingService.cancelManga();
+  if (TimingService.activeMangaId != null) TimingService.cancelManga({ reason: 'box_stop' });
 }
 
 // Fin (normal / tiempo agotado) de UN circuito: lo cierra. La manga se

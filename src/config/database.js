@@ -98,11 +98,14 @@ const DB_EXISTED = fs.existsSync(DB_PATH) && fs.statSync(DB_PATH).size > 0;
 const db = new Database(DB_PATH);
 
 // ── PRAGMAs de rendimiento ────────────────────────────────────────────────
-// WAL + synchronous=NORMAL es la combinación recomendada para apps de
-// escritura concurrente moderada y lecturas frecuentes (caso típico
-// PitWall: writes ~1-5/s desde TimingService, reads ~100s/s desde clientes).
+// WAL: lecturas concurrentes (clientes, worker de stats) sin bloquear las
+// escrituras de TimingService (~1-5/s).
 db.pragma('journal_mode = WAL');
-db.pragma('synchronous = NORMAL');     // antes FULL — same WAL safety, ~2-3× faster writes
+// FULL: en WAL, NORMAL solo sincroniza el disco en los checkpoints, y un corte
+// de luz o un cuelgue del sistema podía llevarse las vueltas escritas desde el
+// último (cientos). Con FULL cada vuelta está en disco al confirmarse; a unas
+// pocas escrituras por segundo el fsync no se nota.
+db.pragma('synchronous = FULL');
 db.pragma('temp_store  = MEMORY');     // sorts/temp en RAM
 db.pragma('cache_size  = -65536');     // 64 MB cache (antes 16 MB) — cabe casi todo
 db.pragma('mmap_size   = 268435456');  // 256 MB memory-map para reads paralelos
@@ -676,6 +679,21 @@ const migrations = [
   // (actualizar carrera) sepa cuál reemplazar. NULL = tanda creada en Manager
   // o importada antes de existir la columna.
   `ALTER TABLE tandas ADD COLUMN control_numero INTEGER`,
+
+  // Vueltas quitadas al cancelar o repetir una manga (services/LapDiscard):
+  // filas de `laps` y estado de la manga en JSON, para poder devolverlas.
+  `CREATE TABLE IF NOT EXISTS lap_discards (
+     id             INTEGER PRIMARY KEY AUTOINCREMENT,
+     race_id        INTEGER NOT NULL REFERENCES races(id) ON DELETE CASCADE,
+     manga_id       INTEGER NOT NULL REFERENCES mangas(id) ON DELETE CASCADE,
+     reason         TEXT NOT NULL,
+     lap_count      INTEGER NOT NULL,
+     laps_json      TEXT NOT NULL,
+     state_json     TEXT NOT NULL,
+     created_at_ms  INTEGER NOT NULL,
+     restored_at_ms INTEGER
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_lap_discards_manga ON lap_discards(manga_id, id)`,
 ];
 for (const sql of migrations) {
   try {

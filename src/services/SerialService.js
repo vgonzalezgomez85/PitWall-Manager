@@ -425,6 +425,13 @@ class CircuitConnection {
 
   // Manga nueva: la caja reinicia sus contadores por carril. Si se arrastraran
   // los de la anterior, el byte12 «retrocedería» y la reposición inventaría vueltas.
+  _cancelPendingStart() {
+    this._pendingGoStart = false;
+    this._pendingResumeStart = false;
+    if (this._goFallbackTimer)     { clearTimeout(this._goFallbackTimer);     this._goFallbackTimer = null; }
+    if (this._resumeFallbackTimer) { clearTimeout(this._resumeFallbackTimer); this._resumeFallbackTimer = null; }
+  }
+
   _resetLaneState() {
     this._lastLapByLane.clear();
     this._lastLapAbsByLane.clear();
@@ -576,6 +583,9 @@ class CircuitConnection {
       return;
     }
 
+    // STOP o fin durante la cuenta atrás: ese arranque ya no llega. Sin esto, el
+    // respaldo de 5 s arrancaba la manga con la caja parada.
+    if (d.type === 'stop' || d.type === 'finish') this._cancelPendingStart();
     if (d.type === 'stop')   { this._setRaceState('stopped');  return; }
     if (d.type === 'finish') { this._setRaceState('finished'); return; }
     if (d.type === 'pause')  { this._setRaceState('paused');   return; }

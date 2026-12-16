@@ -101,7 +101,7 @@ database/                 — pitwall.db (SQLite, no commitear)
 - **Señales de carrera** (emitidas por `SerialService` como eventos internos):
   - `race_go` → semáforo + arranca la carrera (lleva `durationMs` real del DS-300)
   - `race_started` → empieza el cronometraje (`TimingService.startManga`)
-  - `race_stopped` → parada forzada (preserva datos)
+  - `race_stopped` → parada forzada: cancela la manga (vueltas guardadas aparte con `LapDiscard`, manga a pending)
   - `race_finished` → fin normal (guarda resultados)
   - `race_paused` / `race_resumed`
   - `lane_crossing` → vuelta detectada `{ lane, lapTimeMs }`
@@ -179,6 +179,10 @@ Siguiente manga pendiente se activa automáticamente
 
 ## Servicios clave: invariantes importantes
 
+### Base de datos
+- `synchronous = FULL` a propósito (no volver a `NORMAL`): en WAL, `NORMAL` solo sincroniza en los checkpoints y un corte de luz se llevaba las vueltas desde el último. Cuesta ~0,03 ms por vuelta.
+- Las correcciones de `LapCorrectionController` se registran en `race_events` (`type='correction'`, `payload.action`: delete/edit/add/ghost/restore/transfer); los descartes como `laps_discarded`/`laps_restored`. Textos en `public/js/raceEvents.js`.
+
 ### SerialService
 - Singleton. Emite eventos internos con `EventEmitter`.
 - En modo simulación (sin puerto serie configurado) usa `RegistroCarrera.txt` o genera cruces aleatorios.
@@ -189,7 +193,8 @@ Siguiente manga pendiente se activa automáticamente
 - Singleton. `isRunning` = hay manga activa.
 - `_pendingSetup` = manga registrada para el próximo GO del DS-300. Si es null, `app.js` busca la primera manga pending de cualquier carrera activa.
 - **No llamar a `startManga` directamente desde controladores** salvo en el flujo manual (`SessionController.start`).
-- `stopManga(true)` = fin normal (guarda). `cancelManga()` = cancela sin guardar.
+- `stopManga(true)` = fin normal (guarda). `cancelManga({reason})` = cancela: las vueltas NO se borran a pelo, `services/LapDiscard.discardManga` las guarda en `lap_discards` (filas + estado de la manga + turnos, en JSON) y el directo ofrece «Recuperar vueltas» mientras la manga siga pending y sin vueltas (`LapDiscard.restore`, nunca con sesión en pista). «Repetir manga» y Diagnóstico pasan por lo mismo. No usar `Lap.deleteByManga` para cancelar.
+- **Manga seguida tras un STOP** (`TimingService.resumeAfterStop`, `session.restartedAfterStop`): si se recupera una manga parada a mitad, vuelve EN PAUSA con el reloj de cada circuito anclado en lo que llevaba (`cancelManga` hace `_persistCircuits()` antes de descartar). El GO de la caja la reanuda (`MangaBoxHandlers.race_started` → `resumeAfterStopGo`, no `startCircuit`); con `remoteGo`, *Reanudar* manda `sendGo(minutos que quedan, hacia arriba)` porque tras el STOP la caja no reanuda. Con DS PitWall no puede cortar la corriente (el RS-232 del DS es solo de salida): el operador programa la caja con lo que queda (a 10 s, sin PAUSE/memoria = solo esa carrera) y `resumeAfterStopGo(ci, durationMs del GO)` compara: si cuadra (`BOX_TIME_TOLERANCE_MS`, 30 s) → `session.boxTimed`, la duración del circuito pasa a ser la de la caja y acaba con su fin, como un DS normal; si no, el fin lo pone PitWall sin margen (`_scheduleCircuitAutoFinish`), avisa (`afterstop:box` / `afterstop:stop_box`) y lo que la caja siga mandando va a la manga y se ignora (`_boxDraining`, hasta `race_go`/`race_stopped`/`race_finished` → `afterstop:box_stopped`). Con TicTac/Arduino/Phidget el fin es de PitWall y `sendStop` para la caja. Sin reconciliación por contador del DS en esa manga. Un cruce sin tiempo con vueltas ya dadas = 1ª vuelta tras rearrancar la caja: se mide desde el cruce anterior menos la parada.
 - **1ª vuelta = warmup**: la primera vuelta real de cada carril se marca `is_warmup=1` y NO compite por mejor vuelta (ni en vivo ni en `Lap.raceBestByLane`, que filtra `lap_number > 1`). Evita que una salida desde parado / primer cruce sea "vuelta rápida".
 - **Duración de manga del DS**: `startManga` persiste la duración real del GO en `mangas.actual_duration_ms`. La clasificación estimada (`_getEffectiveMangaDurationMs`) la usa para no caer al placeholder `manga_duration_minutes`.
 - **Proyección (clasificación estimada)**: `proyección = vueltas_reales + (tiempo restante de su manga / media) + (mangas futuras × duración / media)`. Anclada en lo real → converge al final; quien terminó sus mangas proyecta su total real. Se calcula en cliente (`live.js renderProjected`, `live-panel.ejs`).
@@ -237,7 +242,7 @@ Siguiente manga pendiente se activa automáticamente
 - `PITWALL_NO_WORKER=1` — desactiva el worker_thread de stats; la proyección/agregados se calculan en el hilo principal (idéntico resultado, pero bloqueante).
 - `PITWALL_DB_READONLY=1` — abre la BD en solo lectura, sin migraciones ni `ANALYZE`. Lo usa el worker de stats internamente; no ponerlo en el proceso principal.
 - `PITWALL_UPDATE_FEED=<url>` — otro servidor de actualizaciones (pruebas del ciclo completo); por defecto pitwall.es.
-- `PITWALL_NO_AUTOBACKUP=1` — no hace la copia de la BD al arrancar (`services/AutoBackup.js`: `VACUUM INTO` en `<datos>/_backups-auto/` antes del esquema y las migraciones; 5 últimas, una cada 6 h por versión; nunca en el worker de solo lectura ni en los tests).
+- `PITWALL_NO_AUTOBACKUP=1` — no hace la copia de la BD al arrancar (`services/AutoBackup.js`: `VACUUM INTO` en `<datos>/_backups-auto/` antes del esquema y las migraciones; 5 últimas, una cada 6 h por versión; nunca en el worker de solo lectura ni en los tests) ni la de carrera (`AutoBackup.raceSnapshot`: al cerrar cada tanda, pasada la ventana de bandera y sin manga viva, y al completar la carrera, en `<datos>/_backups-carrera/`, 6 últimas).
 - `PITWALL_DISABLE_PASSWORD=1` — ignora la contraseña de acceso (Ajustes → Seguridad) mientras esté puesta. Es la vía de recuperación si se olvida: arrancar con ella, entrar y poner otra (o desactivarla).
 - **i18n**: TODO texto visible va por `req.t('key')` en controllers, `t('key')` en vistas y **`I18N.t('key')` en el JS de cliente** (dentro de `<script>` y en `public/js/`). **Nunca ternarios de idioma** (`lang === 'es' ? … : …`): no admiten un tercer idioma y eran 1.900 repartidos por las vistas.
   - En el navegador el ayudante es `I18N.t`, **no `t`**: el JS de cliente ya declara su propio `t` en una docena de sitios (bucles, temporales) y llamarlo `t()` los rompe. El diccionario llega en la página por `partials/i18n-client.ejs`, que va en el header y en las trece vistas autónomas (directo, TV, Le Mans, Lap, QR, paneles: no incluyen el header). `es.json` es la fuente del español; al añadir texto hay que dar de alta la clave en `es.json`, `en.json` e `it.json` (en `it.json` se pone el español como provisional, nunca una clave cruda).

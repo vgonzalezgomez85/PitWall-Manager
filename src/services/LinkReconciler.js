@@ -80,7 +80,7 @@ class LinkReconciler {
         if (TimingService.activeMangaId != null) {
           const terminal = snap && snap.terminal;
           if (terminal === 'cancelled') {
-            TimingService.cancelManga();
+            TimingService.cancelManga({ reason: 'link' });
             out.applied = 'cancelled';
             console.log('[LinkReconciler] phase=idle terminal=cancelled → cancelManga()');
           } else {

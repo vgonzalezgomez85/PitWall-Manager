@@ -32,6 +32,7 @@ const SerialService = require('./SerialService');
 const SocketService = require('./SocketService');
 const DebugLogger   = require('./DebugLogger');
 const RaceEventLog  = require('./RaceEventLog');
+const LapDiscard    = require('./LapDiscard');
 const raceProjection = require('../engine/raceProjection');
 const StatsWorkerClient = require('./StatsWorkerClient');
 
@@ -69,6 +70,14 @@ class TimingServiceClass {
     this._tickInt        = null;
     this._autoStopTimer  = null;
     this._lapHandler     = null;
+    this._boxDraining    = false;
+    // La caja que seguía con su carrera ya se ha parado (o arranca otra).
+    for (const ev of ['race_go', 'race_stopped', 'race_finished']) {
+      SerialService.on(ev, () => {
+        if (this._boxDraining) SocketService.emit('afterstop:box_stopped', {});
+        this._boxDraining = false;
+      });
+    }
     this._pendingSetup   = null; // manga queued for DS hardware GO
     this._tandaBoundary  = false; // true when last manga of a tanda just ended — blocks auto-GO
     // Cachés POR CARRERA (raceId → valor). Una sola ranura compartida se
@@ -91,7 +100,10 @@ class TimingServiceClass {
     // marcha, el GO si la carrera es la dueña y los cruces mientras hay ventanas de
     // vuelta de bandera abiertas (`_lapHandler` vive hasta que expiran).
     require('./GoOwnerService').attach('race', {
-      ready:  () => this._lapHandler != null,
+      // `_boxDraining`: manga seguida tras un STOP que PitWall ya cerró por tiempo
+      // con un DS que sigue con su carrera (la general). Sus cruces llegan aquí y
+      // se ignoran, en vez de arrancar un entreno libre, hasta que paren la caja.
+      ready:  () => this._lapHandler != null || this._boxDraining,
       active: () => this.activeMangaId != null,
       handle: (event, payload) => {
         if (event === 'lane_crossing') { if (this._lapHandler) this._lapHandler(payload); return; }
@@ -104,6 +116,8 @@ class TimingServiceClass {
   // bandera. Ajustes → `late_crossing_grace_ms`; 0 lo desactiva (queda la reposición
   // por contador del DS, con tiempo estimado).
   static get LATE_CROSSING_DEFAULT_MS() { return 1500; }
+  // Margen para dar por buena la caja programada con lo que quedaba (va a 10 s).
+  static get BOX_TIME_TOLERANCE_MS() { return 30000; }
   static lateCrossingGraceMs() {
     const v = parseInt(Settings.get('late_crossing_grace_ms', String(TimingServiceClass.LATE_CROSSING_DEFAULT_MS)), 10);
     return Number.isFinite(v) ? Math.min(10000, Math.max(0, v)) : TimingServiceClass.LATE_CROSSING_DEFAULT_MS;
@@ -444,6 +458,102 @@ class TimingServiceClass {
     return { lanes: restaurados.lanes, laps: restaurados.laps, circuits: filas.length };
   }
 
+  /**
+   * Manga cancelada a mitad (STOP) cuyas vueltas se han recuperado: vuelve a la
+   * pista EN PAUSA, con el tiempo que le quedaba a cada circuito. El rato entre
+   * el STOP y la recuperación cuenta como pausa. Sigue con «Reanudar» (BART,
+   * simulación), con un GO nuevo por los minutos que quedan (TicTac, Arduino,
+   * Phidget) o con el GO de la caja (DS): ver resumeAfterStopGo.
+   */
+  resumeAfterStop({ manga, race, lanes, teams, drivers, circuits: filas }) {
+    if (this.session) throw new Error('session_running');
+    const now = this.now();
+    // La duración real de la manga (la que mandó la caja al GO), no la de la carrera.
+    const durationMs = Math.max(0, ...filas.map(f => f.durationMs || 0)) || (race.manga_duration_minutes || 0) * 60000;
+    const { circuits, laneToCircuit } = this._buildCircuits(race, durationMs, now, 0);
+    circuits[0].status = 'pending';
+    circuits[0].startTime = null;
+
+    filas.forEach(f => {
+      const c = circuits[f.circuitIndex];
+      if (!c) return;
+      c.durationMs = f.durationMs || durationMs;
+      if (f.status === 'finished') {
+        c.status = 'finished'; c.startTime = f.startTime; c.endTime = f.endTime;
+      } else if (f.status === 'running' || f.status === 'paused') {
+        c.status = 'paused'; c.pauseStart = now; c.startTime = now - (f.elapsedMs || 0); c.endTime = null;
+      }
+    });
+
+    const arranques = Object.values(circuits).map(c => c.startTime).filter(t => t != null);
+    const startTime = arranques.length ? Math.min(...arranques) : now;
+    const laneMap = this._buildLaneMap(lanes, startTime);
+    this.session = {
+      manga, race, lanes, teams, drivers, laneMap, startTime,
+      durationMs, status: 'running', circuits, laneToCircuit,
+      pauseStart: now, restartedAfterStop: true,
+    };
+    const restaurados = this._restoreLaneStatsFromDb(manga.id, circuits, laneToCircuit);
+
+    this._isChampionship = (race.type === 'championship');
+    this._activeShiftsByLane = {};
+    if (this._isChampionship) {
+      DriverShift.findAllOpenByManga(manga.id).forEach(s => {
+        if (s.pre_armed) return;
+        const e = this._openShiftEntry(s.lane, s.id, s.driving_ms || 0);
+        if (s.elapsed_at_ms != null) e.openElapsedMs = s.elapsed_at_ms;
+      });
+    }
+
+    this._boxDraining = false;
+    this._attachLapHandler();
+    this._persistCircuits();
+    DebugLogger.startMangaLog(manga, race);
+    console.warn(`[TimingService] Manga ${manga.number} recuperada tras un STOP: en pausa, quedan ${Math.round(this.remainingAfterStopMs() / 1000)} s`);
+    SocketService.emit('manga:paused');
+    SocketService.emitStandings(this.getStandings());
+    require('./GoOwnerService').notify();
+    return { lanes: restaurados.lanes, laps: restaurados.laps, remainingMs: this.remainingAfterStopMs() };
+  }
+
+  /** Lo que le queda a la manga seguida tras un STOP (el circuito con más), o null. */
+  remainingAfterStopMs() {
+    if (!this.session || !this.session.restartedAfterStop) return null;
+    const vals = this._circuitClocks().filter(c => c.status === 'paused' || c.status === 'running').map(c => c.remainingMs);
+    return vals.length ? Math.max(...vals) : 0;
+  }
+
+  /**
+   * GO de la caja con la manga seguida tras un STOP en pausa: es la
+   * reanudación, no un arranque (startCircuit reiniciaría su reloj). La
+   * duración que mande la caja no cuenta: el fin lo pone PitWall.
+   */
+  resumeAfterStopGo(ci, boxDurationMs = null) {
+    if (!this.session || !this.session.restartedAfterStop) return false;
+    const paused = Object.values(this.session.circuits).filter(c => c.status === 'paused');
+    if (!paused.length) return false;
+    // DS: PitWall no puede cortar la corriente. Si la caja se programó con lo
+    // que quedaba (su GO lo dice, a 10 s), manda su tiempo y su fin corta la
+    // pista. Si no (p. ej. el tiempo general), PitWall cierra a su hora y avisa
+    // de que hay que parar la caja a mano.
+    if (!SerialService.softwareGo) {
+      const quedan = this.remainingAfterStopMs();
+      const match = boxDurationMs != null && Math.abs(boxDurationMs - quedan) <= TimingServiceClass.BOX_TIME_TOLERANCE_MS;
+      this.session.boxTimed = match;
+      if (match) {
+        for (const c of paused) c.durationMs = this._circuitElapsedMs(c.index) + boxDurationMs;
+        // El reloj del directo sale de la duración de la manga: también la de la caja.
+        this.session.durationMs = this.getElapsedMs() + boxDurationMs;
+      }
+      SocketService.emit('afterstop:box', { match, boxMs: boxDurationMs, remainingMs: quedan });
+      this._logEvent('box_time', { raceId: this.session.race.id, mangaId: this.session.manga.id, mangaNumber: this.session.manga.number, payload: { match, boxMs: boxDurationMs, remainingMs: quedan } });
+    }
+    if (SerialService.isAggregator || SerialService.softwareGo) this.resumeManga();
+    else if (this.session.circuits[ci] && this.session.circuits[ci].status === 'paused') this.resumeCircuit(ci);
+    else return false;
+    return true;
+  }
+
   /** El laneMap en su estado inicial (todo a cero). Compartido con startManga. */
   _buildLaneMap(lanes, startTime) {
     const laneMap = {};
@@ -687,11 +797,18 @@ class TimingServiceClass {
     if (c.autoStopTimer) { clearTimeout(c.autoStopTimer); c.autoStopTimer = null; }
     // El simulador aleatorio no manda trama de fin: este timer ES el fin de la
     // manga, así que cierra justo al agotar el tiempo, sin margen.
-    const AUTO_FINISH_GRACE_MS = SerialService.endsByTimer ? 0 : 30000;
+    // Manga seguida tras un STOP: la caja corre su tiempo general, no el que
+    // quedaba, así que el fin lo pone PitWall, justo al agotarse.
+    const restarted = !!this.session.restartedAfterStop && !this.session.boxTimed;
+    const AUTO_FINISH_GRACE_MS = (SerialService.endsByTimer || restarted) ? 0 : 30000;
     const elapsed   = c.startTime ? (this.now() - c.startTime) : 0;
     const remaining = Math.max(0, c.durationMs - elapsed) + AUTO_FINISH_GRACE_MS;
     c.autoStopTimer = setTimeout(() => {
       console.log(`[TimingService] Circuito ${ci + 1} auto-finalizado (tiempo agotado + margen)`);
+      if (restarted && !SerialService.softwareGo) {
+        this._boxDraining = true;
+        SocketService.emit('afterstop:stop_box', {});
+      }
       this.finishCircuit(ci);
     }, remaining);
   }
@@ -903,6 +1020,7 @@ class TimingServiceClass {
     let nextTandaId  = null;
     let nextTandaNumber = null;
     let reconcileData = null;   // snapshot para la reconciliación del cruce "en la bandera"
+    let tandaBackup   = null;   // { raceId, label } → copia de la BD al cerrar la tanda
 
     // Todo lo que sigue toca la BD. Si algo lanza (disco lleno hacia la hora 20,
     // SQLITE_BUSY, IOERR), la excepción subía al handler global y `this.session`
@@ -957,7 +1075,9 @@ class TimingServiceClass {
       // Red de seguridad: si el cruce entró por la ventana con su tiempo real,
       // el contador ya cuadra y no se repone nada. Solo DS-300 REAL.
       const simNow = SerialService.getLinkStatus().simulating;
-      if (!simNow && !SerialService.isBart) {
+      // Tras un STOP la caja volvió a contar desde cero: su contador ya no se
+      // puede comparar con las vueltas de la manga (repondría vueltas falsas).
+      if (!simNow && !SerialService.isBart && !this.session.restartedAfterStop) {
         reconcileData = {
           mangaId:     this.session.manga.id,
           raceId:      this.session.race.id,
@@ -992,6 +1112,7 @@ class TimingServiceClass {
         this._tandaBoundary = true; // block auto-GO until user explicitly starts next tanda
 
         const currentTanda = Tanda.findById(this.session.manga.tanda_id);
+        tandaBackup = { raceId: this.session.race.id, label: `t${currentTanda ? currentTanda.number : this.session.manga.tanda_id}` };
         const nextTanda    = currentTanda
           ? Tanda.findNextPending(this.session.race.id, currentTanda.number)
           : null;
@@ -1129,6 +1250,17 @@ class TimingServiceClass {
         try { this._reconcileFinalLaps(reconcileData); }
         catch (err) { console.error('[TimingService] reconcile error:', err.message); }
       }, Math.max(TimingServiceClass.LATE_CROSSING_DEFAULT_MS, TimingServiceClass.lateCrossingGraceMs()));
+    }
+
+    // Copia de la BD al cerrar la tanda, después de la reconciliación de la
+    // bandera (que aún escribe vueltas). Si para entonces ya hay otra sesión en
+    // pista, no se hace: VACUUM INTO bloquea el hilo un momento.
+    if (tandaBackup) {
+      const wait = Math.max(TimingServiceClass.LATE_CROSSING_DEFAULT_MS, TimingServiceClass.lateCrossingGraceMs()) + 3000;
+      setTimeout(() => {
+        if (this.isMangaLive) return;
+        require('./AutoBackup').raceSnapshot(require('../config/database'), tandaBackup);
+      }, wait).unref?.();
     }
   }
 
@@ -1491,8 +1623,8 @@ class TimingServiceClass {
    *
    * @returns {'session'|'stale'|'noop'} qué camino se tomó.
    */
-  cancelMangaById(mangaId, race = null, { force = false } = {}) {
-    if (this.activeMangaId === mangaId) { this.cancelManga(); return 'session'; }
+  cancelMangaById(mangaId, race = null, { force = false, reason = 'manual_stop' } = {}) {
+    if (this.activeMangaId === mangaId) { this.cancelManga({ reason }); return 'session'; }
 
     const manga = Manga.findById(mangaId);
     if (!manga) return 'noop';
@@ -1500,7 +1632,7 @@ class TimingServiceClass {
     if (manga.status !== 'active' && !force) return 'noop';  // terminada: solo con force
 
     // Manga huérfana: la sesión murió con el proceso.
-    Lap.deleteByManga(mangaId);
+    LapDiscard.discardManga(mangaId, reason);
     Manga.updateStatus(mangaId, 'pending');
 
     const r = race || (manga.race_id ? require('../models/Race').findById(manga.race_id) : null);
@@ -1510,7 +1642,7 @@ class TimingServiceClass {
     return 'stale';
   }
 
-  cancelManga() {
+  cancelManga({ reason = 'box_stop' } = {}) {
     if (!this.session) return;
 
     // Inversión de control: parar el hardware que SlotTime pilota (BART).
@@ -1534,8 +1666,10 @@ class TimingServiceClass {
     // viva con el motor ya desmontado. Ver el comentario de allí.
     try {
 
-    // Delete all laps recorded in this session and reset manga to pending
-    Lap.deleteByManga(mangaId);
+    // Las vueltas se guardan aparte (se pueden devolver) y la manga vuelve a pending.
+    // El reloj de cada circuito, al ms: al recuperarlas la manga sigue desde aquí.
+    this._persistCircuits();
+    LapDiscard.discardManga(mangaId, reason);
     Manga.updateStatus(mangaId, 'pending');
     // STOP FORZADO: se descarta el tiempo acumulado EN ESTA MANGA (el total de
     // las mangas anteriores no se toca, porque los turnos son por manga) pero se
@@ -1649,12 +1783,23 @@ class TimingServiceClass {
     // El cruce de salida (lapCount 0) queda exento: con el coche parado pegado
     // a la línea puede llegar a <3s del GO y es un cruce legítimo que debe
     // contar como vuelta (regla del club: cuenta como vuelta, no como VR).
-    if (!deviceLapTimeMs && ld.lapCount > 0 && lapTimeMs < DEBOUNCE_MS) return;
+    // Tampoco el primer cruce tras volver a arrancar la caja en una manga
+    // seguida tras un STOP: el coche puede haberse quedado a un palmo de la
+    // línea y, sin la parada, su vuelta dura menos de 3 s.
+    const rearranqueCaja = deviceLapTimeMs === null && this.session.restartedAfterStop;
+    if (!deviceLapTimeMs && ld.lapCount > 0 && !rearranqueCaja && lapTimeMs < DEBOUNCE_MS) return;
 
     // First crossing from device (no device-reported lap time): count it as
     // lap 1 with elapsed time from race start → first crossing.
     if (deviceLapTimeMs === null) {
-      const firstLapMs = Math.max(0, Math.round(timestamp - circuit.startTime));
+      // Con vueltas ya dadas, un cruce sin tiempo es el primero tras volver a
+      // arrancar la caja (manga seguida tras un STOP): su vuelta va desde el
+      // cruce anterior, sin la parada, no desde el inicio de la manga.
+      const tras = ld.lapCount > 0;
+      const firstLapMs = tras
+        ? Math.max(0, Math.round(lapTimeMs))
+        : Math.max(0, Math.round(timestamp - circuit.startTime));
+      const firstElapsedMs = tras ? Math.max(0, timestamp - circuit.startTime) : firstLapMs;
       ld.lapCount++;
       ld.lastLapMs    = firstLapMs;
       ld.lastCrossing = timestamp;
@@ -1667,6 +1812,8 @@ class TimingServiceClass {
       // como warmup y la sacaría de la media (media de carril ~14 ms baja y una
       // vuelta menos en el divisor). Verificado al ms contra TicTac (carrera 90).
       ld.firstRealLapDone = true;
+      // Este cruce ya es la vuelta de salida tras reanudar: la siguiente es buena.
+      ld.resumeWarmup = false;
 
       const race    = this.session.race;
       const manga   = this.session.manga;
@@ -1679,7 +1826,7 @@ class TimingServiceClass {
             race_id: race.id, manga_id: manga.id,
             team_id: teamId, driver_id: driverId,
             lane, lap_number: lapNum,
-            lap_time_ms: firstLapMs, elapsed_ms: firstLapMs,
+            lap_time_ms: firstLapMs, elapsed_ms: firstElapsedMs,
             is_exit: 0,
             // Cruce de salida: cuenta como vuelta pero nunca como VR/mejor ni
             // en la media — is_warmup=1 lo excluye en todas las queries (sin
@@ -1693,7 +1840,7 @@ class TimingServiceClass {
       SocketService.emitLap({
         lane, color: ld.color, name: ld.name, categoria: ld.categoria,
         lapNumber: ld.lapCount, lapTimeMs: firstLapMs, bestLapMs: ld.bestLapMs,
-        elapsedMs: firstLapMs, isExit: false, isFirstCrossing: true,
+        elapsedMs: firstElapsedMs, isExit: false, isFirstCrossing: true,
       });
       SocketService.emitStandings(this.getStandings());
       return;

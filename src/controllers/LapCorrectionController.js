@@ -21,6 +21,23 @@ const Tanda = require('../models/Tanda');
 const Lap   = require('../models/Lap');
 
 const LaneColors = require('../services/LaneColors');
+const RaceEventLog = require('../services/RaceEventLog');
+const db = require('../config/database');
+
+function lapOf(manga, lapId) {
+  const lap = db.prepare('SELECT id, manga_id, lane, lap_number, lap_time_ms, is_ghost FROM laps WHERE id = ?').get(lapId);
+  return lap && lap.manga_id === manga.id ? lap : null;
+}
+
+// Cada corrección queda en Sucesos con el antes y el después.
+function logCorrection(race, manga, lane, payload) {
+  let entityName = null;
+  try {
+    const l = Manga.getLanes(manga.id).find(x => x.lane === lane);
+    entityName = l ? (l.team_name || l.driver_name || null) : null;
+  } catch {}
+  RaceEventLog.record('correction', { raceId: race.id, mangaId: manga.id, mangaNumber: manga.number, lane, entityName, payload });
+}
 
 // Tras cada cambio: el motor rehace sus contadores y el directo se repinta ya.
 function corrected(res, race, manga) {
@@ -73,7 +90,10 @@ class LapCorrectionController {
     const manga = Manga.findById(req.params.mangaId);
     if (!race || !manga) return res.status(404).render('error', { t: req.t, code: 404, message: req.t('errors.not_found') });
 
-    Lap.markGhost(parseInt(req.params.lapId));
+    const lap = lapOf(manga, parseInt(req.params.lapId));
+    if (!lap) return res.redirect(`/races/${race.id}/mangas/${manga.id}/corrections`);
+    Lap.markGhost(lap.id);
+    logCorrection(race, manga, lap.lane, { action: 'ghost', lapNumber: lap.lap_number, lapTimeMs: lap.lap_time_ms });
     corrected(res, race, manga);
   }
 
@@ -83,7 +103,10 @@ class LapCorrectionController {
     const manga = Manga.findById(req.params.mangaId);
     if (!race || !manga) return res.status(404).render('error', { t: req.t, code: 404, message: req.t('errors.not_found') });
 
-    Lap.restore(parseInt(req.params.lapId));
+    const lap = lapOf(manga, parseInt(req.params.lapId));
+    if (!lap) return res.redirect(`/races/${race.id}/mangas/${manga.id}/corrections`);
+    Lap.restore(lap.id);
+    logCorrection(race, manga, lap.lane, { action: 'restore', lapNumber: lap.lap_number, lapTimeMs: lap.lap_time_ms });
     corrected(res, race, manga);
   }
 
@@ -96,7 +119,10 @@ class LapCorrectionController {
     const toLane = parseInt(req.body.to_lane);
     if (!toLane) return res.redirect(`/races/${race.id}/mangas/${manga.id}/corrections`);
 
-    Lap.transfer(parseInt(req.params.lapId), toLane, manga.id, race.id);
+    const lap = lapOf(manga, parseInt(req.params.lapId));
+    if (!lap) return res.redirect(`/races/${race.id}/mangas/${manga.id}/corrections`);
+    Lap.transfer(lap.id, toLane, manga.id, race.id);
+    logCorrection(race, manga, toLane, { action: 'transfer', fromLane: lap.lane, toLane, lapNumber: lap.lap_number, lapTimeMs: lap.lap_time_ms });
     corrected(res, race, manga);
   }
 
@@ -117,6 +143,7 @@ class LapCorrectionController {
     for (let i = 0; i < count; i++) {
       Lap.addManual({ mangaId: manga.id, raceId: race.id, lane, lapTimeMs });
     }
+    logCorrection(race, manga, lane, { action: 'add', count, lapTimeMs });
     corrected(res, race, manga);
   }
 
@@ -126,7 +153,10 @@ class LapCorrectionController {
     const manga = Manga.findById(req.params.mangaId);
     if (!race || !manga) return res.status(404).render('error', { t: req.t, code: 404, message: req.t('errors.not_found') });
 
-    Lap.deleteLap(parseInt(req.params.lapId));
+    const lap = lapOf(manga, parseInt(req.params.lapId));
+    if (!lap) return res.redirect(`/races/${race.id}/mangas/${manga.id}/corrections`);
+    Lap.deleteLap(lap.id);
+    logCorrection(race, manga, lap.lane, { action: 'delete', lapNumber: lap.lap_number, lapTimeMs: lap.lap_time_ms });
     corrected(res, race, manga);
   }
 
@@ -137,8 +167,11 @@ class LapCorrectionController {
     if (!race || !manga) return res.status(404).render('error', { t: req.t, code: 404, message: req.t('errors.not_found') });
 
     const lapTimeS = parseFloat(req.body.lap_time_s);
-    if (!isNaN(lapTimeS) && lapTimeS > 0) {
-      Lap.updateTime(parseInt(req.params.lapId), Math.round(lapTimeS * 1000));
+    const lap = lapOf(manga, parseInt(req.params.lapId));
+    if (lap && !isNaN(lapTimeS) && lapTimeS > 0) {
+      const newMs = Math.round(lapTimeS * 1000);
+      Lap.updateTime(lap.id, newMs);
+      logCorrection(race, manga, lap.lane, { action: 'edit', lapNumber: lap.lap_number, beforeMs: lap.lap_time_ms, afterMs: newMs });
       return corrected(res, race, manga);
     }
     res.redirect(`/races/${race.id}/mangas/${manga.id}/corrections`);

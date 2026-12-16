@@ -231,7 +231,13 @@ class SessionController {
 
     // TicTac: como el GO, la caja hace su semáforo y su verde reanuda la manga.
     if (SerialService.remoteGo) {
-      SerialService.sendResume();
+      // Recuperada tras un STOP: la caja ya cerró su carrera y no reanuda. Un GO
+      // por lo que queda; su verde la reanuda (MangaBoxHandlers → resumeAfterStopGo).
+      const quedan = TimingService.remainingAfterStopMs();
+      // Minutos hacia arriba: la caja no puede acabar antes que PitWall (que
+      // cierra justo al agotarse lo que quedaba y la para).
+      if (quedan != null) SerialService.sendGo(Math.ceil(quedan / 60000) * 60000);
+      else SerialService.sendResume();
       if (req.xhr || (req.get('accept') || '').includes('application/json')) return res.json({ ok: true, semaphore: true });
       return res.redirect(`/races/${race.id}/mangas/${manga.id}/live`);
     }
@@ -280,13 +286,13 @@ class SessionController {
     if (TimingService.isRunning) {
       req.session.flash = {
         type: 'error',
-        text: req.session?.req.t('session.no_se_puede_repetir_hay_otra_manga_en_marcha'),
+        text: req.t('session.no_se_puede_repetir_hay_otra_manga_en_marcha'),
       };
       return res.redirect(`/races/${race.id}/mangas/${manga.id}/live`);
     }
 
-    // Wipe laps and reset manga to pending
-    Lap.deleteByManga(manga.id);
+    // Las vueltas se guardan aparte (se pueden devolver) y la manga vuelve a pending.
+    require('../services/LapDiscard').discardManga(manga.id, 'repeat');
     Manga.updateStatus(manga.id, 'pending');
 
     // If tanda was finished, reactivate it
@@ -298,6 +304,27 @@ class SessionController {
     GoOwnerService.claimRace(race.id, `repetir la manga ${manga.number}`);
 
     res.redirect(`/races/${race.id}/mangas/${manga.id}/live`);
+  }
+
+  // POST /races/:id/mangas/:mangaId/restore-laps/:discardId
+  // Devuelve las vueltas que quitó un STOP / repetir mientras la manga no se haya vuelto a correr.
+  static restoreLaps(req, res) {
+    const race  = Race.findById(req.params.id);
+    const manga = Manga.findById(req.params.mangaId);
+    if (!race || !manga) return res.status(404).render('error', { t: req.t, code: 404, message: req.t('errors.not_found') });
+    const LapDiscard = require('../services/LapDiscard');
+    const d = LapDiscard.restorableFor(manga.id);
+    try {
+      if (!d || String(d.id) !== String(req.params.discardId)) throw new LapDiscard.RestoreError('not_restorable');
+      const r = LapDiscard.restore(d.id);
+      if (r.continued) return res.redirect(`/races/${race.id}/mangas/${manga.id}/live`);
+      req.session.flash = { type: 'success', text: req.t('lapdiscard.restauradas', { n: r.count, m: manga.number }) };
+      return res.redirect(`/races/${race.id}/mangas/${manga.id}/corrections`);
+    } catch (err) {
+      const key = err.code === 'session_running' ? 'lapdiscard.error_sesion' : 'lapdiscard.error_no_restaurable';
+      req.session.flash = { type: 'error', text: req.t(key) };
+      return res.redirect(`/races/${race.id}`);
+    }
   }
 
   // GET /races/:id/mangas/:mangaId/live
@@ -534,7 +561,14 @@ class SessionController {
     const goStrip = localReq && ['pending', 'active'].includes(race.status) && !!Manga.findFirstPending(race.id);
     const goOwner = goStrip ? GoOwnerService.publicState() : null;
 
-    res.render('races/live', { t: req.t, liveOrder, goStrip, goOwner, race, manga, tanda, lanes, laps, isActive, standings, projection, prevLapsByLane, totalMangas, totalTandas, totalRaceMs, effectiveMangaDurationMs, teamMembersByLane, activeDriversByLane, raceBestLaps, hasBestLaps, hasQrCheckin, nextTanda, sectorsReady, allParticipants, nextLaneByLane, nextMangaInfo, nextPendingMangaId, raceOver, isSimulating, isBart, isTicTac, fuenteGo, amarillaActiva, softwareGo, isPaused,
+    const lapDiscard = localReq ? require('../services/LapDiscard').restorableFor(manga.id) : null;
+    // Manga seguida tras un STOP: cómo se sigue según quién manda la caja.
+    const afterStop = (localReq && isActive && TimingService.session.restartedAfterStop)
+      ? { remainingMs: TimingService.remainingAfterStopMs(),
+          fuente: !SerialService.softwareGo ? 'ds' : (SerialService.remoteGo ? 'remote' : 'software') }
+      : null;
+
+    res.render('races/live', { t: req.t, lapDiscard, afterStop, liveOrder, goStrip, goOwner, race, manga, tanda, lanes, laps, isActive, standings, projection, prevLapsByLane, totalMangas, totalTandas, totalRaceMs, effectiveMangaDurationMs, teamMembersByLane, activeDriversByLane, raceBestLaps, hasBestLaps, hasQrCheckin, nextTanda, sectorsReady, allParticipants, nextLaneByLane, nextMangaInfo, nextPendingMangaId, raceOver, isSimulating, isBart, isTicTac, fuenteGo, amarillaActiva, softwareGo, isPaused,
       warmupEnabled: require('../services/SprintExtras').warmupEnabled(race) });
   }
 

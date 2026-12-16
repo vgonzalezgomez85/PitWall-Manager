@@ -329,6 +329,7 @@ router.post('/races/:id/mangas/:mangaId/resume',       SessionController.resume)
 router.post('/races/:id/mangas/:mangaId/yellow',       SessionController.yellow);
 router.post('/races/:id/tandas/:tandaId/next-tanda',   SessionController.activateNextTanda);
 router.post('/races/:id/mangas/:mangaId/repeat',       SessionController.repeat);
+router.post('/races/:id/mangas/:mangaId/restore-laps/:discardId', SessionController.restoreLaps);
 
 // ── Race Link (maestro↔esclavo): provisión de carrera ─────────────────────
 // MAESTRO expone la lista y el payload; ESCLAVO descarga+crea. Todo aditivo.

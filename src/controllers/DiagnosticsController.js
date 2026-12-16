@@ -112,7 +112,7 @@ class DiagnosticsController {
   static cancelActive(req, res) {
     if (TimingService.isRunning) {
       const mid = TimingService.activeMangaId;
-      TimingService.cancelManga();
+      TimingService.cancelManga({ reason: 'diagnostics' });
       if (req.session) req.session.flash = { type: 'success', text: req.t('diagnostico.flash_cancelada', { id: mid }) };
     } else {
       if (req.session) req.session.flash = { type: 'error', text: req.t('diagnostico.flash_sin_activa') };
@@ -143,7 +143,7 @@ class DiagnosticsController {
     // Mismo camino tenga o no sesión viva: si la manga se quedó colgada tras un
     // reinicio, sus turnos también se descartan y sus pilotos quedan pre-armados.
     // `force` porque desde diagnóstico también se resetean mangas ya terminadas.
-    TimingService.cancelMangaById(mangaId, null, { force: true });
+    TimingService.cancelMangaById(mangaId, null, { force: true, reason: 'diagnostics' });
     if (req.session) req.session.flash = { type: 'success', text: req.t('diagnostico.flash_reseteada', { id: mangaId }) };
     res.redirect('/diagnostico');
   }

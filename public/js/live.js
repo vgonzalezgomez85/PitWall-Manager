@@ -2760,6 +2760,22 @@ function announce(text) {
       setTimeout(() => location.reload(), 2000);
     });
 
+    // Manga seguida tras un STOP con un DS: PitWall no puede cortar la corriente.
+    (function () {
+      const banner = document.getElementById('afterStopBanner');
+      const text   = document.getElementById('afterStopText');
+      if (!banner || !text) return;
+      const mmss = (ms) => { const s = Math.max(0, Math.round((ms || 0) / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+      const show = (msg, red) => { text.textContent = msg; banner.classList.toggle('serial-banner--ok', !red); banner.hidden = false; };
+      socket.on('afterstop:box', (d) => {
+        if (d.match) show(I18N.t('client.js.afterstop_ok', { box: mmss(d.boxMs) }), false);
+        else if (d.boxMs == null) show(I18N.t('client.js.afterstop_sin_tiempo', { quedan: mmss(d.remainingMs) }), true);
+        else show(I18N.t('client.js.afterstop_mismatch', { box: mmss(d.boxMs), quedan: mmss(d.remainingMs) }), true);
+      });
+      socket.on('afterstop:stop_box', () => show(I18N.t('client.js.afterstop_parar'), true));
+      socket.on('afterstop:box_stopped', () => { banner.hidden = true; });
+    })();
+
     socket.on('manga:cancelled', (data) => {
       RACE_DATA.isActive = false;
       if (!data.mangaId || data.mangaId === RACE_DATA.mangaId) {

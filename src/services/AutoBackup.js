@@ -74,4 +74,39 @@ function snapshot(db, dataDir, version, { now = Date.now(), force = false } = {}
   }
 }
 
-module.exports = { snapshot, list, prune, DIR_NAME, KEEP, MIN_INTERVAL_MS };
+// Copia al acabar cada tanda y al completar la carrera: si el disco o el fichero
+// se estropean, o se borra lo que no tocaba, se vuelve al final de la última
+// tanda (las del arranque pueden tener horas). Carpeta propia para no comerse
+// las del arranque. Corre entre mangas (sin cruces): ~0,2 s con 90 MB.
+const RACE_DIR_NAME = '_backups-carrera';
+const RACE_KEEP = 6;
+const RACE_NAME_RE = /^pitwall-r\d+-[\w]+-\d{8}-\d{6}\.db$/;
+
+function listRace(dataDir) {
+  const dir = path.join(dataDir, RACE_DIR_NAME);
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter(f => RACE_NAME_RE.test(f))
+    .map(f => ({ file: f, path: path.join(dir, f), mtime: fs.statSync(path.join(dir, f)).mtimeMs }))
+    .sort((a, b) => b.mtime - a.mtime);
+}
+
+/** `label`: 't3' (fin de la tanda 3) o 'fin' (carrera completada). */
+function raceSnapshot(db, { raceId, label, dataDir = path.dirname(db.name), now = Date.now(), force = false } = {}) {
+  try {
+    if (!force && (process.env.PITWALL_NO_AUTOBACKUP === '1' || process.env.NODE_TEST_CONTEXT)) return null;
+    const dir = path.join(dataDir, RACE_DIR_NAME);
+    fs.mkdirSync(dir, { recursive: true });
+    const tag = String(label || 'x').replace(/[^0-9A-Za-z]/g, '') || 'x';
+    const target = path.join(dir, `pitwall-r${Number(raceId) || 0}-${tag}-${stamp(now)}.db`);
+    if (fs.existsSync(target)) return null;
+    db.prepare('VACUUM INTO ?').run(target);
+    listRace(dataDir).slice(RACE_KEEP).forEach(x => { try { fs.unlinkSync(x.path); } catch {} });
+    console.log('[database] Copia de la carrera:', target);
+    return target;
+  } catch (err) {
+    console.warn('[database] No se pudo hacer la copia de la carrera:', err.message);
+    return null;
+  }
+}
+
+module.exports = { snapshot, list, prune, DIR_NAME, KEEP, MIN_INTERVAL_MS, raceSnapshot, listRace, RACE_DIR_NAME, RACE_KEEP };

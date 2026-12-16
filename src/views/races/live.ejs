@@ -254,6 +254,27 @@
   <%# «El GO no es de este directo»: lo pinta live.js con el dueño del GO (GoOwnerService). %>
   <div id="goStrip" class="go-strip" hidden></div>
 
+  <% const _mmss = (ms) => { const s = Math.max(0, Math.round((ms || 0) / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }; %>
+  <% if (typeof lapDiscard !== 'undefined' && lapDiscard) {
+       const _d = new Date(lapDiscard.created_at_ms);
+       const _hhmm = String(_d.getHours()).padStart(2, '0') + ':' + String(_d.getMinutes()).padStart(2, '0');
+       const _seguir = lapDiscard.remainingMs != null;
+       const _vars = { n: lapDiscard.lap_count, motivo: t('lapdiscard.motivo_' + lapDiscard.reason), hora: _hhmm, quedan: _mmss(lapDiscard.remainingMs) }; %>
+    <form class="discard-strip" method="POST"
+          action="/races/<%= race.id %>/mangas/<%= manga.id %>/restore-laps/<%= lapDiscard.id %>"
+          onsubmit="return confirm(<%= JSON.stringify(_seguir ? t('lapdiscard.confirmar_seguir', _vars) : t('lapdiscard.confirmar', _vars)) %>)">
+      <span>↩️ <%= _seguir ? t('lapdiscard.aviso_seguir', _vars) : t('lapdiscard.aviso', _vars) %></span>
+      <button type="submit" class="discard-strip__btn"><%= _seguir ? t('lapdiscard.recuperar_seguir') : t('lapdiscard.recuperar') %></button>
+    </form>
+  <% } %>
+  <% if (typeof afterStop !== 'undefined' && afterStop) { %>
+    <div class="discard-strip">
+      <span>↩️ <%= t('lapdiscard.seguir_' + afterStop.fuente, { quedan: _mmss(afterStop.remainingMs), prog: _mmss(Math.round((afterStop.remainingMs || 0) / 10000) * 10000) }) %></span>
+    </div>
+  <% } %>
+  <%# Avisos de la manga seguida tras un STOP con un DS (los pinta live.js). %>
+  <div id="afterStopBanner" class="serial-banner" hidden><span>⚠️</span><span id="afterStopText"></span></div>
+
   <!-- DS-300 link-down banner (hidden until socket fires serial:status).
        El texto lo compone live.js a partir de `down`: con 3 cajas hay que ver de
        un vistazo CUÁL se ha caído, no solo que algo va mal. -->

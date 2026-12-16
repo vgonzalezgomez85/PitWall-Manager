@@ -13,6 +13,23 @@ sección que toque: **Añadido** (nuevo), **Mejorado** (existente a mejor),
 
 ---
 
+## [1.80.0] — 2026-12-16
+
+### Añadido
+- **Recuperar las vueltas de una manga cancelada**: el STOP (de la caja o de la pantalla), «Repetir manga», Diagnóstico y Race Link ya no borran las vueltas: se guardan aparte con el estado de la manga, el reloj de cada circuito y los turnos de piloto. Mientras la manga no se vuelva a correr, el directo ofrece recuperarlas:
+  - **Parada a mitad (STOP)**: «Recuperar vueltas y seguir». La manga vuelve **en pausa con el tiempo que le quedaba** (el rato parado cuenta como pausa). Se sigue con *Reanudar* (simulación, BART), con *Reanudar* que manda a la caja un GO por los minutos que quedan, redondeados hacia arriba (TicTac, Arduino, Phidget), o con el **GO de la caja** (DS). PitWall no puede cortar la corriente de un DS, así que la franja dice a qué tiempo programar la caja (lo que queda, a 10 s, sin guardarlo en memoria: así vale solo para esa carrera). Si el GO llega con ese tiempo (±30 s), la manga acaba con el fin de la caja, que corta la pista. Si llega con otro (p. ej. el general), aviso rojo: PitWall cierra a su hora, avisa «pulsa STOP en la caja» hasta que la paren e ignora lo que la caja siga contando. Queda en Sucesos el tiempo con el que arrancó la caja. En esa manga no se cuadra con el contador de vueltas de la caja (volvió a empezar desde cero y repondría vueltas falsas). La 1ª vuelta tras el GO va desde el cruce anterior, sin la parada, y no cuenta como vuelta rápida.
+  - **Repetir una manga terminada**: «Recuperar vueltas» la deja terminada como estaba.
+- **Copia de la BD al acabar cada tanda y al completar la carrera** en `<datos>/_backups-carrera/` (las 6 últimas), aparte de las del arranque. Se hace pasada la vuelta de bandera y solo sin manga en pista.
+- **Las correcciones de vueltas quedan en Sucesos** (borrar, editar tiempo con el antes y el después, añadir a mano, fantasma, recuperar, pasar a otro carril), igual que las vueltas guardadas aparte y las recuperadas.
+
+### Mejorado
+- **Ninguna vuelta se pierde con un corte de luz**: la BD pasa a `synchronous = FULL`. Con `NORMAL`, en WAL, un corte de luz o un cuelgue del sistema podía llevarse las vueltas escritas desde el último checkpoint.
+
+### Corregido
+- «Repetir manga» con otra manga en marcha daba un error 500 en vez del aviso.
+- El corrector de vueltas solo toca vueltas de la manga que se está corrigiendo.
+- Con un DS, un STOP durante la cuenta atrás del semáforo ya no deja que la manga arranque sola 5 s después.
+
 ## [1.79.0] — 2026-12-14
 
 ### Añadido

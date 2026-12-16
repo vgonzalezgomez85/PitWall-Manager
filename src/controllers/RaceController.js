@@ -763,6 +763,9 @@ class RaceController {
   static complete(req, res) {
     const raceId = req.params.id;
     Race.updateStatus(raceId, 'finished');
+    if (!require('../services/TimingService').isMangaLive) {
+      require('../services/AutoBackup').raceSnapshot(require('../config/database'), { raceId, label: 'fin' });
+    }
 
     // Push a full stats dossier to all connected mobile clients so they can
     // persist a local copy and view the history offline. Wrapped in try/
