@@ -13,6 +13,11 @@ sección que toque: **Añadido** (nuevo), **Mejorado** (existente a mejor),
 
 ---
 
+## [1.80.1] — 2026-12-16
+
+### Corregido
+- Con BART, la corriente de la pista se corta al acabar el tiempo, como al pulsar STOP: en el entreno libre, el entreno de competición y la manga. En la manga, cada cruce aplazaba el fin y la carrera no se cerraba mientras rodaran coches.
+
 ## [1.80.0] — 2026-12-16
 
 ### Añadido

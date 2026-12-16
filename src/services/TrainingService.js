@@ -284,11 +284,14 @@ class TrainingServiceClass {
   _scheduleAutoFinish() {
     if (this._autoFinishTimer) { clearTimeout(this._autoFinishTimer); this._autoFinishTimer = null; }
     if (!this._durationMs) return;
-    const AUTO_FINISH_GRACE_MS = 3000;
+    // Sin caja que dé el fin (BART, TicTac, Arduino…), este timer ES el fin: a la
+    // hora justa y cortando la corriente, como al pulsar STOP.
+    const AUTO_FINISH_GRACE_MS = SerialService.endsByTimer ? 0 : 3000;
     const elapsed   = this._startedAt ? (Date.now() - this._startedAt) : 0;
     const remaining = Math.max(0, this._durationMs - elapsed) + AUTO_FINISH_GRACE_MS;
     this._autoFinishTimer = setTimeout(() => {
       console.log('[TrainingService] Auto-finalizado (tiempo agotado + margen)');
+      try { SerialService.sendStop(); } catch {}   // no-op con un DS: la caja ya cortó
       this._resetToStandby();
     }, remaining);
   }

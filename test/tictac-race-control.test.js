@@ -258,6 +258,24 @@ test('bandera: con la ventana a 0 en Ajustes ningún dispositivo la usa', () => 
   });
 });
 
+test('BART no avisa del fin: la manga acaba a la hora, los cruces no la aplazan y se corta la corriente', () => {
+  let stops = 0;
+  const bart = { connected: true, isBart: true, sendStop: () => { stops++; } };
+  conFuente([bart], false, () => {
+    assert.equal(SerialService.endsByTimer, true);
+    const e = unEquipo();
+    darGo(e, 60 * 60000);
+    const c = TimingService.session.circuits[0];
+    const timer = c.autoStopTimer;
+    cruceDirecto(1, null);
+    cruceDirecto(1, 12000);
+    assert.equal(c.autoStopTimer, timer, 'un cruce no aplaza el fin');
+    TimingService.finishCircuit(0);
+    assert.ok(stops >= 1, 'STOP a la placa al acabar el tiempo');
+    assert.equal(Manga.findById(e.mangaId).status, 'finished');
+  });
+});
+
 // ── Reposición de vueltas perdidas, en el motor real ─────────────────────────────
 const pasaSeq = (o) => conn._onData(cruceTrama(o));
 

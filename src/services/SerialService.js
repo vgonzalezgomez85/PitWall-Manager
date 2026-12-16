@@ -1174,8 +1174,9 @@ class SerialServiceClass extends EventEmitter {
   // Fuentes en las que el temporizador de PitWall cierra la manga justo al agotar el
   // tiempo (el respaldo de 30 s de silencio es para el DS). El TicTac sí avisa del
   // fin, pero su reloj arranca con el mismo verde: cerrar a la hora no espera a
-  // su trama y no depende de ella.
-  get endsByTimer()    { return this.isSimulating || this.isTicTac || this.isPclc || this.isPhidget; }
+  // su trama y no depende de ella. BART no avisa nunca: con el respaldo del DS, cada
+  // cruce lo aplazaba y la corriente seguía puesta hasta que los coches paraban.
+  get endsByTimer()    { return this.isBart || this.isSimulating || this.isTicTac || this.isPclc || this.isPhidget; }
   // True si alguna conexión es un agrupador (varias cajas DS en un puerto). En
   // ese caso hay UNA sola señal de GO/fin/pausa para TODOS los circuitos que
   // cubre (como en simulación/BART), así que app.js opera sobre todos a la vez.

@@ -946,6 +946,9 @@ class TimingServiceClass {
     this.invalidateStandingsCaches();   // el circuito ya no aporta tiempo restante
     if (c.autoStopTimer) { clearTimeout(c.autoStopTimer); c.autoStopTimer = null; }
     console.log(`[TimingService] Circuito ${ci + 1} finalizado`);
+    // Fuentes sin reloj propio (BART…): corta la corriente de ESTE circuito ya,
+    // sin esperar a que acaben los demás. No-op con un DS.
+    SerialService.sendStop(ci);
 
     // Los turnos de ESTE circuito se cierran en SU instante de fin. Con tres
     // cajas, esperar a stopManga() les colgaría el ended_at_ms de la última en
